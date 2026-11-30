@@ -9,5 +9,13 @@ mac_tool_calls: 5
 max_content_tokens: 8192
 request_timeout_seconds: 30
 
+redis_url: redis://localhost:6379/0
+
+opa_url: http://localhost:8181
+
+temporal_address: localhost:7233
+
+temporal_namespace: default
+
 # These settings will eventually be enforced by the orchestration runtime.
 

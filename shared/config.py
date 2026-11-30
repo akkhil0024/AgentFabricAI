@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     max_tool_calls: int = Field(default=5, gt=0)
     max_context_tokens: int = Field(default=8192, gt=0)
 
+    redis_url: str = "redis://localhost:6379/0"
+
+    opa_url: str = "http://localhost:8181"
+
+    temporal_address: str = "localhost:7233"
+
+    temporal_namespace: str = "default"
+
     request_timeout_seconds: int = Field(
         default=30, gt=0
     )

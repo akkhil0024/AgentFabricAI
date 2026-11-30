@@ -9,4 +9,7 @@ python-dotenv
 pytest
 httpx
 psycopg[binary]
+redis
+temporalio
+
 

@@ -37,3 +37,45 @@ AF-001: Platform repository initialization and shared configuration.
 - Health endpoints indicate process availability only.
 - Azure deployment and managed secret integration are pending.
 - This is a production-oriented reference implementation, not a production-certified platform.
+
+
+## Local Infrastructure — AF-002
+
+AgentFabric AI uses Docker Compose to provision its local infrastructure.
+
+| Component | Port | Responsibility |
+|---|---:|---|
+| PostgreSQL | 5432 | Durable platform metadata |
+| Redis | 6379 | Cache and runtime state |
+| OPA | 8181 | Policy decision engine |
+| Temporal | 7233 | Durable workflow orchestration |
+| Temporal UI | 8080 | Workflow visualization |
+
+### Start infrastructure
+
+```bash
+docker compose --env-file .env -f infrastructure/docker/compose.yaml up -d
+```
+
+### Run integration tests
+
+```bash
+python -m pytest tests/integration/ -v
+```
+
+### Stop infrastructure
+
+```bash
+docker compose --env-file .env -f infrastructure/docker/compose.yaml down
+```
+
+### Current limitations
+
+- Single-node local infrastructure without high availability.
+- PostgreSQL is shared between the platform and Temporal.
+- Redis authentication and service-to-service TLS are not configured.
+- OPA uses a demonstration policy with simulated identity inputs.
+- Temporal auto-setup is intended for local development.
+- Database application schemas and Alembic migrations are pending.
+- Azure Key Vault and workload identity integration are pending.
+- Local credentials must not be committed to Git.

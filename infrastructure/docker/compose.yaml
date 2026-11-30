@@ -1,0 +1,114 @@
+
+name: agentfabric
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: agentfabric-postgres
+
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agentfabric}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-agentfabric}
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+    restart: unless-stopped
+
+
+  redis:
+    image: redis:7-alpine
+    container_name: agentfabric-redis
+
+    ports:
+      - "127.0.0.1:6379:6379"
+
+    command: redis-server --appendonly yes
+
+    volumes:
+      - redis_data:/data
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+    restart: unless-stopped
+
+
+  opa:
+    image: openpolicyagent/opa:1.0.0
+    container_name: agentfabric-opa
+
+    ports:
+      - "127.0.0.1:8181:8181"
+
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - /policies
+
+    volumes:
+      - ../opa/policies:/policies:ro
+
+    restart: unless-stopped
+
+
+  temporal:
+    image: temporalio/auto-setup:1.27.2
+    container_name: agentfabric-temporal
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-agentfabric}
+      POSTGRES_PWD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_SEEDS: postgres
+      DBNAME: temporal
+      VISIBILITY_DBNAME: temporal_visibility
+
+    ports:
+      - "127.0.0.1:7233:7233"
+
+    restart: unless-stopped
+
+
+  temporal-ui:
+    image: temporalio/ui:2.34.0
+    container_name: agentfabric-temporal-ui
+
+    depends_on:
+      - temporal
+
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    restart: unless-stopped
+
+
+volumes:
+  postgres_data:
+  redis_data:
