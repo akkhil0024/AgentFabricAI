@@ -1,0 +1,13 @@
+app_name: AgentFabric AI
+pp_version: "0.1.0"
+environment: evelopment
+
+log_level: INFO
+
+max_agent_steps: 10
+mac_tool_calls: 5
+max_content_tokens: 8192
+request_timeout_seconds: 30
+
+# These settings will eventually be enforced by the orchestration runtime.
+

@@ -1,0 +1,31 @@
+from fastapi import FastAPI
+from shared.config import get_settings
+
+
+settings = get_settings()
+
+app = FastAPI(
+    title = f"{settings.app_name} - Control Plane",
+    version = settings.app_version
+)
+
+
+@app.get("/health")
+def health():
+
+    return {
+        "status":"UP",
+        "service":"control-plane",
+        "version": settings.app_version
+    }
+
+
+@app.get("/runtime/limits")
+def runtime_limits():
+
+    return {
+        "max_agent_steps": settings.max_agent_steps,
+        "max_tool_calls": settings.max_tool_calls,
+        "max_context_tokens": settings.max_context_tokens,
+        "request_timeout_seconds": settings.request_timeout_seconds
+    }
