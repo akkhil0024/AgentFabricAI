@@ -19,3 +19,12 @@ temporal_namespace: default
 
 # These settings will eventually be enforced by the orchestration runtime.
 
+tenant_defaults:
+  max_concurrent_runs: 10
+  daily_token_limit: 100000
+  max_agent_steps: 10
+  max_tool_calls: 5
+  max_context_tokens: 8192
+  daily_budget_cents: 1000
+  require_human_approval: true
+

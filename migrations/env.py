@@ -12,6 +12,10 @@ from shared.database import Base
 
 from services.control_plane.agent_registry import models
 
+from services.control_plane.tenant_registry import (
+    models as tenant_models
+)
+
 
 config = context.config
 

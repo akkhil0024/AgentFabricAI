@@ -13,6 +13,7 @@ It addresses six important engineering requirements:
 '''
 from functools import lru_cache
 from pathlib import Path
+from pydantic import BaseModel, Field
 
 import yaml
 
@@ -25,6 +26,35 @@ from pydantic_settings import (
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
+
+
+class TenantDefaults(BaseModel):
+
+    max_concurrent_runs: int = Field(
+        default=10, gt=0
+    )
+
+    daily_token_limit: int = Field(
+        default=100000, gt=0
+    )
+
+    max_agent_steps: int = Field(
+        default=10, gt=0
+    )
+
+    max_tool_calls: int = Field(
+        default=5, ge=0
+    )
+
+    max_context_tokens: int = Field(
+        default=8192, gt=0
+    )
+
+    daily_budget_cents: int = Field(
+        default=1000, ge=0
+    )
+
+    require_human_approval: bool = True
 
 
 class Settings(BaseSettings):
@@ -49,6 +79,10 @@ class Settings(BaseSettings):
 
     request_timeout_seconds: int = Field(
         default=30, gt=0
+    )
+
+    tenant_defaults: TenantDefaults = Field(
+    default_factory=TenantDefaults
     )
 
     database_url: SecretStr | None = None
