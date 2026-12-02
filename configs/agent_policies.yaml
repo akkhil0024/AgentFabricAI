@@ -1,0 +1,26 @@
+policies:
+ - policy_id: incident_policy
+   tenant_id: it-ops
+
+   agent_id: incident-agent
+
+   agent_version: "1.0.0"
+
+   enabled: true
+
+   allowed_tools:
+      - search_runbook
+      - restart_service
+
+   allowed_models:
+      - azure-gpt-4o-mini
+      - openrouter-fallback
+
+   approval_required_tools:
+      - restart_service
+
+   limits:
+      max_agent_steps: 10
+      max_tool_calls: 5
+      max_context_tokens: 8192
+      max_output_tokens: 2048

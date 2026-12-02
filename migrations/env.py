@@ -20,6 +20,10 @@ from services.control_plane.resource_registry import (
     models as resource_models
 )
 
+from services.control_plane.policy_registry import (
+    models as policy_models
+)
+
 
 config = context.config
 

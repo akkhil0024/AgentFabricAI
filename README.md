@@ -177,3 +177,36 @@ FastAPI → Pydantic → Resource Service → Resource Repository → PostgreSQL
 - Resource versioning and approval audit history are pending.
 - Tenant-specific resource permissions will be implemented in AF-007.
 - Actual MCP and model invocation will be implemented in Sprint 2.
+
+## Agent and Model Policy Registry — AF-007
+
+AgentFabric AI provides centralized, configuration-driven policies for tenant-specific agent and model governance.
+
+### Capabilities
+
+- Bind policies to tenants and specific agent versions.
+- Configure permitted tools and model deployments.
+- Validate policies against existing resource registries.
+- Configure agent steps, tool calls and token limits.
+- Define human approval requirements.
+- Reject unapproved or disabled resources.
+- Evaluate ALLOW, DENY and HUMAN_APPROVAL decisions.
+- Deactivate policies without deleting historical references.
+- Persist policies in PostgreSQL.
+- Support declarative YAML policy bootstrapping.
+
+### Architecture
+
+FastAPI → Pydantic → Policy Service → Policy Repository → PostgreSQL
+
+### Current limitations
+
+- Policy administration and evaluation endpoints are not authenticated.
+- Evaluation requests do not yet use verified tenant or agent identities.
+- Policy decisions are not yet enforced by execution gateways.
+- Policy versioning and audit logging are pending.
+- Tool and model allowlists use JSON references rather than relational association tables.
+- Concurrent registry changes can introduce policy consistency races.
+- Human approval decisions do not yet initiate approval workflows.
+- Runtime token, cost and concurrency enforcement are pending.
+- OPA integration is planned for Sprint 3.
