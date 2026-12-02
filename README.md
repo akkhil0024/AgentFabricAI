@@ -145,3 +145,35 @@ Database schema changes are managed through Alembic.
 - Configuration versioning and audit logging are planned for AF-008 and AF-009.
 - Concurrent configuration updates may overwrite one another.
 - Daily usage accounting and atomic budget reservation are planned for Sprint 4.
+
+## Tool and Model Registry — AF-006
+
+AgentFabric AI provides centralized registries for enterprise tools and LLM deployments.
+
+### Capabilities
+
+- Register MCP and REST tools.
+- Register Azure OpenAI, Microsoft Foundry and OpenRouter model configurations.
+- Maintain tool risk classifications and input contracts.
+- Maintain model capabilities and token limits.
+- Approve, revoke, enable and disable resources.
+- Discover approved and enabled resources.
+- Store external credential references instead of actual credentials.
+- Persist resource metadata in PostgreSQL.
+- Manage database schema evolution through Alembic.
+
+### Architecture
+
+FastAPI → Pydantic → Resource Service → Resource Repository → PostgreSQL
+
+### Current limitations
+
+- Administrative APIs are not yet authenticated.
+- Registry approval does not grant runtime execution authorization.
+- Registered endpoints and model capabilities are not independently verified.
+- Tool input schemas are stored but not yet fully validated or enforced.
+- Endpoint allowlisting and SSRF protection are pending.
+- Azure Key Vault credential resolution is not implemented.
+- Resource versioning and approval audit history are pending.
+- Tenant-specific resource permissions will be implemented in AF-007.
+- Actual MCP and model invocation will be implemented in Sprint 2.

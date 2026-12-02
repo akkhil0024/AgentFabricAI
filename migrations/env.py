@@ -16,6 +16,10 @@ from services.control_plane.tenant_registry import (
     models as tenant_models
 )
 
+from services.control_plane.resource_registry import (
+    models as resource_models
+)
+
 
 config = context.config
 

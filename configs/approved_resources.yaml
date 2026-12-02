@@ -1,0 +1,54 @@
+
+tools:
+
+  - tool_id: search_runbook
+    name: Runbook Search Tool
+    description: Searches approved IT runbooks
+    protocol: MCP
+    endpoint: http://localhost:9000/mcp
+    risk_level: LOW
+    input_schema:
+      type: object
+      properties:
+        query:
+          type: string
+      required:
+        - query
+      additionalProperties: false
+
+  - tool_id: restart_service
+    name: Restart Service Tool
+    description: Requests a service restart
+    protocol: MCP
+    endpoint: http://localhost:9000/mcp
+    risk_level: HIGH
+    input_schema:
+      type: object
+      properties:
+        service_name:
+          type: string
+      required:
+        - service_name
+      additionalProperties: false
+
+models:
+
+  - model_id: azure-gpt-4o-mini
+    provider: azure_openai
+    model_name: gpt-4o-mini
+    deployment_name: gpt-4o-mini
+    endpoint: https://example.openai.azure.com/
+    credential_ref: env://AZURE_OPENAI_API_KEY
+    max_context_tokens: 128000
+    max_output_tokens: 4096
+    supports_tool_calling: true
+
+  - model_id: openrouter-fallback
+    provider: openrouter
+    model_name: openai/gpt-4o-mini
+    deployment_name: openai/gpt-4o-mini
+    endpoint: https://openrouter.ai/api/v1
+    credential_ref: env://OPENROUTER_API_KEY
+    max_context_tokens: 128000
+    max_output_tokens: 4096
+    supports_tool_calling: true

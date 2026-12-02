@@ -17,6 +17,10 @@ from services.control_plane.tenant_registry.router import (
     router as tenant_router
 )
 
+from services.control_plane.resource_registry.router import (
+    router as resource_router
+)
+
 
 settings = get_settings()
 
@@ -45,6 +49,7 @@ app = FastAPI(
 
 app.include_router(agent_router)
 app.include_router(tenant_router)
+app.include_router(resource_router)
 
 
 @app.get("/")
