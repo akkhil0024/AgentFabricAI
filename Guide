@@ -1,0 +1,775 @@
+Q:
+The organization has 50 different business domains, more than 200 AI agents planned for deployment and approximately 100,000 agentic workflow executions per day.
+Currently, different engineering teams are independently building AI agents using different frameworks, LLM providers, tools and security mechanisms.
+This has resulted in inconsistent governance, duplicated infrastructure, unpredictable LLM costs and difficulty auditing agent decisions.
+The CTO has asked you to architect a centralized enterprise Agentic AI platform.
+The platform must support:
+Multi-tenant and multi-agent execution.
+Multiple LLM providers.
+MCP-based tool integration and A2A communication.
+Centralized security, identity and governance.
+Independent deployment of agents by business teams.
+High availability, scalability and predictable operating costs.
+Question
+How would you design this enterprise Agentic AI platform from scratch? Walk me through your architecture, major components, their responsibilities and the reasoning behind your architectural decisions.
+I am particularly interested in how you would balance centralized governance with decentralized engineering ownership.
+
+
+A:
+I would approach this problem across three dimensions: 
+business strategy, 
+enterprise platform architecture 
+operational governance
+engage with the 50 business domains to understand their use cases, expected ROI, data sensitivity, regulatory requirements, traffic patterns and existing technology investments. I would create a prioritization matrix based on business value, technical feasibility, risk and implementation effort.
+begin with high-value, lower-risk use cases while establishing mandatory security and governance controls from day one.
+
+From an architecture perspective, I would use the C4 methodology to define the system context, containers and components. I would separate the platform into three logical planes: the control plane, execution plane and evidence plane.
+
+The control plane would centrally manage versioned 
+agent definitions, 
+tool registrations, 
+model configurations, 
+tenant quotas, 
+authorization policies and 
+evaluation requirements.
+PostgreSQL would serve as the durable source of truth for approved configurations.
+
+The execution plane would contain the 
+API gateway, 
+orchestration runtime, 
+supervisor and specialist agents, 
+model gateway, 
+MCP gateway and 
+A2A communication layer.
+
+I would use asynchronous execution and Temporal for durable workflows so that agents can remain stateless while workflow progress survives infrastructure failures.
+For security, I would implement a zero-trust architecture. Every user, agent and workload would have an authenticated identity. Delegated permissions would be validated using trusted identity claims rather than relying on user-supplied request parameters.
+I would use OPA as a deterministic policy decision engine and implement policy enforcement points at the 
+model gateway, 
+tool gateway 
+downstream services. 
+The principle of least agency would restrict agent permissions, tools, context, delegation depth, execution steps and external side effects.
+
+For scalability, I would independently scale API services and workflow workers using Kubernetes. I would introduce 
+tenant-aware queues, 
+concurrency limits, 
+backpressure and 
+bulkhead isolation 
+to prevent noisy-neighbor problems.
+
+The evidence plane would provide distributed tracing using OpenTelemetry, 
+execution ledgers, 
+audit records, 
+operational dashboards and 
+continuous AI evaluation.
+Finally, I would establish a federated engineering ownership model. The central platform team would own reusable infrastructure, security contracts, gateways and governance standards, while individual domain teams would independently own their business agents, prompts, approved tools and domain-specific evaluation datasets.
+This approach would balance centralized governance with decentralized innovation, while enabling the organization to scale Agentic AI securely and incrementally.
+
+
+1.
+We are looking for a Principal Forward Deployed Engineer who is not only technically strong but can work directly with enterprise customers, understand ambiguous business problems and translate them into scalable, production-ready AI solutions.
+Could you walk me through your professional journey, focusing on your experience delivering enterprise AI solutions, your individual technical contributions, your leadership responsibilities and the measurable business outcomes you have delivered?
+Also, explain why you believe your experience makes you a strong fit for the Principal Forward Deployed Engineer role at Atlassian rather than a traditional Principal Software Engineer or Engineering Director role.
+
+I bring approximately 17 years of engineering experience across enterprise software, distributed systems, data governance, cloud infrastructure and AI-powered solutions, combining hands-on engineering with technical leadership.
+Currently, at JPMorgan Chase, my focus is on enterprise AI solutions that transform complex business workflows into scalable, governed and intelligent systems.
+One of my most significant achievements has been leading a team of seven engineers to transform a marketing workflow using agentic AI. We reduced the marketing onboarding cycle from approximately 30 days to two days, representing a 93% reduction in turnaround time.
+From an architectural perspective, we adopted a hybrid approach combining LLM-based intent understanding, agent orchestration and deterministic business processing. This allowed us to leverage AI capabilities while maintaining control over critical enterprise workflows.
+Prior to JPMorgan Chase, I worked at OpenText, leading the development of cloud-based legal document processing pipelines on AWS. I also spent approximately eight years at IBM, working across microservices, cloud-native platforms, Watson Knowledge Catalog and enterprise data governance.
+These experiences have given me a strong foundation in enterprise integrations, distributed systems, data governance and regulated environments.
+To complement my technical leadership experience, I completed the Strategy Formulation and Execution Programme at ISB Hyderabad, strengthening my ability to connect technology investments with business objectives.
+What attracts me to the Principal Forward Deployed Engineer role at Atlassian is the intersection of hands-on engineering, customer problem-solving, AI innovation and business outcomes.
+I want to work directly with customers to understand their challenges, translate ambiguous requirements into production-ready AI solutions and identify opportunities to convert customer-specific implementations into reusable product capabilities.
+I believe my combination of engineering depth, enterprise AI delivery, leadership and business-oriented thinking positions me well for this role.
+
+2.
+A large financial services organization approaches Atlassian with the following situation:
+25,000 employees.
+Extensive use of Jira, Confluence and ServiceNow.
+Approximately 10,000 internal service requests every month.
+Knowledge distributed across multiple enterprise systems.
+Average service request resolution time of three days.
+Strict data privacy and regulatory requirements.
+No clearly defined AI adoption roadmap.
+The CIO tells you:
+We want to introduce agentic AI across our organization, reduce operational costs by 30% and improve employee productivity. However, we do not know where to start. We want to demonstrate tangible business value within 90 days.
+You have been assigned as the Principal Forward Deployed Engineer to lead this engagement.
+How would you approach this problem from the initial customer discovery meeting through to the first production deployment?
+In your answer, I want you to address:
+How would you discover and validate customer pain points?
+How would you identify and prioritize the right AI use cases?
+How would you determine whether a problem actually requires agentic AI?
+What would be your proposed solution architecture?
+How would you structure the 90-day execution roadmap?
+How would you measure business value and demonstrate ROI to the CIO?
+My approach would be customer-outcome-driven rather than technology-driven.
+I would begin by interviewing 
+  Service owners,
+  Employees,
+  Security teams 
+  Executive stakeholders 
+while analyzing historical service requests to establish a baseline.
+I would then prioritize use cases based on 
+business value, 
+implementation feasibility, 
+regulatory exposure, 
+blast radius 
+time to value.
+Given the regulated environment, I would start with read-only capabilities such as enterprise knowledge discovery, ticket classification and summarization.
+I would avoid agentic AI where deterministic automation or a simpler RAG-based architecture is sufficient.
+Architecturally, I would introduce a governed AI application layer integrated with Jira, Confluence and ServiceNow, supported by identity-aware retrieval, an intent router, controlled tool access, evaluation and observability.
+I would divide the 90 days into 
+Discovery,
+prototype, 
+controlled pilot, 
+production hardening 
+progressive rollout, with measurable exit criteria at every stage.
+Finally, I would demonstrate business value through (Parameter to evaluate)
+resolution time reduction, 
+employee hours recovered, 
+cost per request, 
+adoption 
+response quality.
+Once the solution demonstrates repeatable value, I would work with Atlassian's product engineering teams to convert reusable customer-specific capabilities into broader product features.
+3. 
+Let's assume the customer has approved the initial AI pilot. They now want us to build an enterprise agentic AI assistant similar in capability to Rovo.
+The platform must support:
+Requirement
+Scale
+Employees
+25,000
+Daily AI requests
+100,000
+Peak concurrent requests
+1,000
+Enterprise integrations
+Jira, Confluence, ServiceNow, SharePoint
+Knowledge documents
+5 million
+Simple query p95 latency
+Under 3 seconds
+Availability
+99.9%
+Data access
+User-level permissions
+Agent capabilities
+Read and approved write operations
+
+An employee should be able to ask:
+Analyze all critical production incidents from the last 30 days, identify recurring root causes, find the relevant knowledge articles, recommend corrective actions and create Jira tickets after my approval.
+How would you architect this solution from scratch?
+Specifically, I want you to explain:
+What are the major architectural components and their responsibilities?
+How would you separate the control plane from the execution plane?
+How would you implement agent orchestration, tool discovery and enterprise integrations?
+How would you ensure the agent never retrieves documents or performs actions beyond the employee's permissions?
+How would you handle conversation context, memory and retrieval across five million documents?
+How would you prevent runaway execution, excessive LLM costs and cascading failures?
+How would you achieve the required scalability, latency and availability?
+A:
+I would begin by separating functional requirements from non-functional requirements, particularly 
+Concurrency,
+ Latency,
+ availability, 
+security 
+data volume.
+Architecturally, I would separate the control plane, execution plane and cross-cutting observability capabilities.
+The control plane would manage versioned 
+agent definitions, 
+tool contracts,
+ tenant configurations, 
+model policies,
+ authorization policies 
+ evaluation gates.
+The execution plane would consist of an 
+authenticated API gateway,
+intent router,
+ supervisor agent, 
+durable workflow engine,
+ model gateway, 
+specialist agents,
+ permission-aware RAG service
+MCP tool gateway.
+For complex requests, the supervisor would generate a bounded execution DAG. A deterministic validator would 
+check dependencies, 
+permissions, 
+budgets 
+ approval requirements before execution.
+For security, I would use verified user and workload identities with delegated, least-privilege authorization. Both retrieval and tool execution would enforce the intersection of 
+user permissions
+agent permissions 
+organizational policies.
+To support five million documents, I would implement an incremental ingestion pipeline, hybrid retrieval, document-level ACL filtering, reranking and knowledge freshness validation.
+For reliability, I would implement 
+durable workflow state, 
+idempotent operations, 
+circuit breakers, 
+bounded retries 
+partial-result recovery.
+For performance, I would separate simple synchronous requests from complex asynchronous workflows, use permission-aware caching, parallelize independent operations and horizontally scale stateless services.
+Finally, I would establish SLOs and continuous evaluation for response quality, policy violations, latency, task completion and cost per successful request.
+Latency Budget:
+
+
+Semantic Cache:
+
+
+Q:
+Imagine that your AI agent needs to perform the following operations:
+Retrieve an incident from ServiceNow.
+Search Confluence for relevant documentation.
+Generate a corrective action plan using an LLM.
+Obtain human approval.
+Create a Jira ticket.
+Update the ServiceNow incident with the Jira ticket ID.
+The workflow has reached step five. The Jira ticket is successfully created, but the Jira API response times out before your agent receives the ticket ID.
+The orchestrator considers the operation unsuccessful and retries it.
+This results in duplicate Jira tickets. Furthermore, the ServiceNow API is temporarily unavailable, and your orchestration worker crashes before completing the workflow.
+How would you design and implement this workflow to ensure reliable business execution?
+Specifically, explain:
+How would you prevent duplicate Jira ticket creation?
+How would you handle a timeout when you do not know whether the external operation succeeded?
+How would you implement durable workflow state and recover after the worker crashes?
+How would you handle retries, exponential backoff and circuit breakers?
+How would you maintain consistency between Jira and ServiceNow without a distributed database transaction?
+Which Python frameworks, databases and messaging technologies would you use, and why?
+Can you guarantee exactly-once execution across these external systems?
+
+
+A:
+I would treat this as a distributed business workflow rather than simply a chain of AI agents.
+Before executing each external write, I would persist an execution record with a stable idempotency key derived from the tenant, workflow and step identifiers.
+If Jira supports downstream idempotency, I would reuse that identifier on every retry. Otherwise, I would persist an external correlation identifier with the ticket and implement reconciliation.
+If a timeout occurs after submitting the request, I would mark the operation as UNKNOWN rather than FAILED. I would verify whether the ticket already exists before considering another creation attempt.
+I would use a durable workflow engine such as Temporal, supported by persistent execution records, so that a replacement worker can recover after a crash.
+I would classify failures into 
+retryable, 
+terminal 
+ambiguous categories, 
+applying bounded exponential backoff, jitter and circuit breakers.
+Since Jira and ServiceNow are independent external systems, I would use an orchestration-based Saga with eventual consistency and forward recovery rather than assume distributed transaction support.
+Kafka could support reliable asynchronous event processing, while a transactional outbox would prevent inconsistencies between local database updates and event publication.
+However, I would not claim Kafka guarantees exactly-once execution across external REST APIs. I would aim for effectively-once business outcomes through idempotency, reconciliation and durable workflow state, subject to downstream API capabilities.
+
+NOT include a timestamp in the idempotency key
+You suggested combining workflow ID, step ID, user ID, agent ID and timestamp.
+An idempotency key must remain stable across retries of the same business operation. If you generate a fresh timestamp for every attempt, you defeat deduplication.
+key = f"{tenant_id}:{workflow_id}:{step_id}"
+This is called an ambiguous outcome or unknown execution outcome.
+The correct approach is to mark the operation as UNKNOWN and reconcile its state before retrying.
+If the downstream API supports idempotency keys, reuse the same key. Otherwise, introduce a stable external correlation identifier, search for an existing ticket and reconcile the outcome.
+Jira should not be assumed to support native idempotency for every ticket creation API.
+
+
+checkpointing
+
+
+:
+Q: You are supporting an enterprise AI platform with 50 specialist agents, 200 tools and 100,000 daily requests.
+Manually evaluating every response is impossible.
+How would you design an automated continuous evaluation framework that evaluates the quality of AI responses in production?
+Explain:
+How would you create and maintain golden datasets for 50 agents?
+How would you select production requests for evaluation?
+When would you use deterministic evaluation versus an LLM-as-a-judge?
+How would you evaluate the reliability of the judge itself?
+How would you control the cost of continuous evaluation?
+How would you integrate evaluation results into CI/CD and production monitoring?
+A:
+I would design a centralized, tenant-aware evaluation platform supporting both offline regression evaluation and asynchronous production evaluation.
+For each specialist agent, I would maintain versioned golden datasets containing representative user queries, expected tool calls, relevant evidence, expected outcomes and negative security scenarios.
+I would use risk-based stratified sampling to evaluate production traffic without unnecessarily increasing latency or cost.
+Deterministic evaluators would validate schemas, business rules, permissions and tool parameters. LLM judges would evaluate subjective dimensions such as faithfulness, groundedness, relevance and response completeness.
+I would calibrate LLM judges against human-reviewed datasets and monitor agreement, precision, recall and false acceptance rates.
+To optimize costs, I would prioritize deterministic evaluation, use smaller validated judge models and escalate uncertain or high-risk cases to stronger models or human reviewers.
+Evaluation events would be processed asynchronously using Kafka, with results stored against model, prompt, agent and dataset versions.
+Finally, I would integrate evaluation thresholds into Jenkins release pipelines and monitor production quality, latency, costs and safety metrics through Phoenix and Grafana.
+Any significant regression would trigger an investigation, block an upcoming release or initiate a controlled rollback based on predefined criteria.
+Differentiate:
+golden datasets, deterministic evaluation and confidence-based runtime guardrails.
+
+Golden dataset:
+    Defines expected behavior for evaluation
+    User query, expected tool and expected response
+
+Deterministic evaluator:
+    Checks objectively verifiable conditions
+     Validate tool parameters
+Runtime guardrail
+    Prevents unsafe execution  and Block unauthorized tool calls
+
+
+
+Each Evaluation result must record following:
+evaluation_run:
+  tenant_id: bank001
+  agent_id: marketing_agent
+  agent_version: "2.1"
+  model_version: model_v3
+  prompt_version: prompt_v5
+  dataset_version: "2.0"
+  evaluator_version: "1.4"
+  judge_model_version: judge_v2
+
+Grounding checks are useful, but the evaluator itself must be validated.
+
+
+
+Q
+
+:
+During a security audit, the following issues are discovered:
+Risk
+Audit finding
+Data privacy
+Customer PII is being transmitted to an external LLM
+Authorization
+An agent accesses documents beyond the requesting user's permissions
+Prompt injection
+A Confluence document contains malicious instructions
+Agent autonomy
+An agent attempts to execute an unauthorized write operation
+GDPR
+Deleted customer information remains in the vector database
+Data residency
+European customer data is processed outside approved regions
+Auditability
+The security team cannot reconstruct why an agent performed an action
+Third-party risk
+An external MCP tool has excessive permissions
+
+The customer's Chief Risk Officer refuses to approve further AI deployments until these issues are resolved.
+Your task
+As the Principal Forward Deployed Engineer, how would you design and implement a comprehensive AI governance and security framework to address these findings?
+Specifically, explain:
+Identity and authorization: How would you enforce human identity, agent identity, workload identity and delegated permissions?
+Least agency: How would you prevent agents from exceeding their approved autonomy?
+Prompt injection: How would you protect agents against malicious instructions embedded in retrieved documents?
+Data privacy: How would you detect, redact or tokenize PII before sending information to external LLMs?
+GDPR right to erasure: How would you propagate data deletion across source systems, vector databases, caches, conversation memory and backups?
+Data residency: How would you enforce regional model routing and data processing?
+MCP security: How would you govern third-party tools, credentials and tool permissions?
+Auditability: How would you demonstrate to regulators that an AI action was authorized, explainable and traceable?
+AI risk assessment: What process would you establish before approving a new agent for production?
+A:
+I would design a centralized, tenant-aware evaluation platform supporting both offline regression evaluation and asynchronous production evaluation.
+For each specialist agent, I would maintain versioned golden datasets containing representative user queries, expected tool calls, relevant evidence, expected outcomes and negative security scenarios.
+I would use risk-based stratified sampling to evaluate production traffic without unnecessarily increasing latency or cost.
+Deterministic evaluators would validate schemas, business rules, permissions and tool parameters. LLM judges would evaluate subjective dimensions such as faithfulness, groundedness, relevance and response completeness.
+I would calibrate LLM judges against human-reviewed datasets and monitor agreement, precision, recall and false acceptance rates.
+To optimize costs, I would prioritize deterministic evaluation, use smaller validated judge models and escalate uncertain or high-risk cases to stronger models or human reviewers.
+Evaluation events would be processed asynchronously using Kafka, with results stored against model, prompt, agent and dataset versions.
+Finally, I would integrate evaluation thresholds into Jenkins release pipelines and monitor production quality, latency, costs and safety metrics through Phoenix and Grafana.
+Any significant regression would trigger an investigation, block an upcoming release or initiate a controlled rollback based on predefined criteria.
+
+
+
+
+Leadership concepts must know:
+
+
+
+
+Q:
+How would you calculate the monthly productivity benefit, net financial benefit, ROI and payback period?
+How would you differentiate actual cost savings from employee productivity improvements?
+How would you improve the economics of the AI solution?
+How would you increase adoption from 40% to 75%?
+How would you decide whether to expand, optimize or discontinue the solution?
+How would you leverage the capabilities developed for this customer to benefit other Atlassian customers?
+
+A:
+Based on the provided data, the solution currently saves approximately 2,000 employee hours per month, representing $100,000 in monthly productivity value.
+After accounting for $50,000 in monthly operating expenses, the estimated net economic benefit is $50,000 per month, resulting in a ten-month payback period and approximately 9% first-year ROI.
+However, I would distinguish recovered employee capacity from actual cash savings and validate how that capacity is being utilized.
+To improve the economics, I would introduce model routing, semantic caching, context optimization, deterministic automation and infrastructure right-sizing.
+To increase adoption from 40% to 75%, I would analyze adoption barriers, improve response quality, embed AI into existing Jira and Confluence workflows, establish customer champions and conduct targeted enablement sessions.
+Given the positive economic indicators and improvement in customer satisfaction, I would recommend optimizing and selectively expanding the solution, subject to validating the realized benefits.
+Finally, I would identify reusable capabilities such as enterprise connectors, governance policies, agent orchestration and evaluation frameworks, and work with product engineering to incorporate these into standard product offerings.
+
+=====
+
+Must know points:
+—---------
+https://chatgpt.com/s/t_6b0bbb8439448191a47d86d0a75e7985
+
+Idempotent API implementation
+
+The control plane manages versioned agent definitions, tenant configurations, model policies, tool permissions, deployment definitions and evaluation gates.
+The execution plane performs orchestration, inference, retrieval, tool execution and durable workflow coordination.
+
+Q:
+Suppose we are building a centralized agentic AI platform where 50 different product teams can independently register, deploy and execute their own AI agents.
+Each team may use different LLMs, tools, prompts, memory mechanisms and business workflows.
+We want to provide common infrastructure without restricting the flexibility of individual product teams.
+How would you design this agentic AI platform, and how would you separate the control plane from the execution plane to ensure that new agents can be onboarded without modifying the core platform?
+Explain your architectural decisions, component responsibilities and technology choices.
+A:
+
+
+
+
+
+Detailed Answer:
+Step 1 — Establish the requirements
+I would initially understand the workload requirements of the 50 product teams, including:
+Expected request volume and concurrency.
+Types of agents and workflows.
+Model and tool requirements.
+Security and data isolation requirements.
+Latency and availability objectives.
+
+Step2: - Define the Control Plane and execution Plane.
+
+The control plane would manage the desired configuration and permitted behavior of agents.
+The execution plane would consume approved, versioned configurations and execute workflows independently.
+
+Step 3 — Enable dynamic agent onboarding
+
+
+Each product team would define its agent using a standardized contract.
+The orchestrator discovers the agent using its capabilities and loads its approved configuration.
+A generic execution runtime interprets the configuration, eliminating the need for core platform changes for agents that conform to supported contracts. Custom capabilities may require separately deployed plugins.
+Step 4 — Enforce multi-tenancy and governance
+I would enforce tenant isolation at multiple levels, including identity, database access, retrieval, caching, execution and resource consumption.
+Every tool call would pass through a policy enforcement point that validates user identity, agent identity, delegated permissions and the requested operation.
+The LLM would never independently authorize a business operation
+
+Step 5 — Ensure scalability and reliability
+I would deploy stateless execution services on Kubernetes and maintain durable workflow state in PostgreSQL or a workflow engine such as Temporal.
+Long-running workflows would execute asynchronously using distributed workers.
+The platform would support:
+Independent component autoscaling.
+Per-tenant concurrency limits.
+Bounded retries and exponential backoff.
+Idempotent tool execution.
+Circuit breakers and backpressure.
+Workflow recovery from persisted checkpoints.
+
+
+Step 6: Tech Stack:
+
+
+
+Q:
+You mentioned that agent definitions, tool permissions and policies would be maintained in the control plane, while the execution plane would execute the agents.
+Suppose we have 100 execution-plane pods running on Kubernetes.
+All of them have cached the configuration of a marketing agent.
+An administrator suddenly revokes the agent's permission to access sensitive customer information.
+Some execution pods are still using the older cached configuration.
+How would you ensure that the permission revocation takes effect across all execution pods immediately, without restarting them or significantly increasing the latency of every agent request?
+Also consider what happens if an execution pod temporarily loses connectivity to the control plane.
+I am looking for your understanding of distributed caching, configuration consistency, policy propagation and runtime security enforcement.
+
+A:
+
+Agent registry should not be the authorization authority
+
+
+
+Fetching policies for every call increases latency
+If thousands of agents continuously query the centralized registry, it can become a performance bottleneck and a single point of failure.
+Instead, consider a combination of:
+Local policy caching.
+Event-driven cache invalidation.
+Policy versioning.
+Short-lived authorization decisions.
+Authoritative runtime checks for sensitive operations.
+Mistake 3 — Identity cannot be established from metadata alone
+Agent registry metadata describes an agent, but it does not prove its identity.
+You need verifiable credentials, such as signed JWTs or workload identities, along with delegated authorization from the originating user.
+The parent agent's permissions should not automatically transfer to the child agent.
+Mistake 4 — You did not address network partitions
+What happens if an execution pod cannot communicate with the authorization service?
+For sensitive operations, the system should fail closed rather than continue using potentially revoked permissions.
+For explicitly approved low-risk operations, bounded cached policies may be acceptable.
+
+
+
+I would separate agent metadata from runtime authorization. Agent configurations can be cached locally, but security-sensitive permissions must be enforced independently at the tool execution boundary.
+Whenever an administrator revokes a permission, I would update the authoritative policy store with a new policy version and publish a policy-change event through Kafka, preferably using a transactional outbox to avoid losing the event.
+All execution pods would consume this notification and invalidate their cached policies. This avoids unnecessary registry calls for every ordinary request.
+However, because event propagation is eventually consistent, every sensitive MCP or A2A operation would pass through a policy enforcement point that consults an authoritative policy decision point.
+The authorization decision would validate the user identity, agent workload identity, delegated permissions, tenant and requested operation.
+If the authorization service is unavailable, sensitive operations would fail closed. Low-risk operations could use bounded cached policies if explicitly permitted.
+This hybrid approach balances performance, security and availability without restarting execution pods.
+
+
+Q:
+Agents A and B have successfully completed their tasks. Agent C crashes midway through execution because its Kubernetes pod runs out of memory.
+The supervisor agent subsequently restarts as well.
+How would you design the agent orchestration platform so that the workflow automatically resumes without re-executing Agents A and B, losing their results or duplicating completed business operations?
+Explain your architecture, state persistence mechanism, recovery strategy and technology choices.
+
+
+A:
+I would decouple agent execution from the lifecycle of Kubernetes pods by introducing a durable workflow engine such as Temporal.
+Each incoming request would receive a unique workflow ID, correlation ID and stable idempotency keys for externally visible business operations.
+I would represent the agent workflow as a dependency graph, with individual agent executions implemented as Temporal activities.
+Temporal would persist workflow event history and completed activity results. If Agent C or the supervisor crashes, another worker can reconstruct workflow state through deterministic replay without re-executing completed activities A and B.
+For failed activities, I would configure bounded retries, exponential backoff, timeouts and heartbeats. For an out-of-memory failure, I would also investigate resource consumption rather than repeatedly retrying the same workload.
+To prevent duplicate business operations, the downstream services must enforce idempotency using a stable logical operation identifier.
+Authorization would be revalidated when execution resumes, particularly for sensitive operations, because permissions may have changed during the interruption.
+I would use Temporal for durable execution, LangGraph or a custom Python planner for agent reasoning, PostgreSQL for business persistence, Kubernetes for worker deployment, and OpenTelemetry for distributed tracing.
+This architecture provides recoverable execution and at-least-once activity delivery with idempotent business effects.
+
+
+
+Instead of automatically retrying the transaction, introduce an explicit transaction state called UNKNOWN.
+
+How to fo reconciliation:
+The reconciliation service attempts to determine whether the payment actually occurred using any available authoritative mechanism:
+Payment status API.
+External transaction reference.
+Payment confirmation webhook.
+Financial transaction ledger.
+Settlement or reconciliation reports.
+Manual verification with the payment provider.
+
+
+I would use Kafka and the transactional outbox pattern to guarantee reliable event publication and delivery. However, I would recognize that these mechanisms do not guarantee exactly-once execution of a non-idempotent external API.
+Before invoking the payment API, I would persist a transaction intent with a unique logical operation ID in PostgreSQL.
+If the external API returns a definitive success response, I would persist the transaction outcome. If the worker crashes or the acknowledgement is missing, I would classify the transaction as UNKNOWN rather than FAILED.
+I would then initiate a reconciliation workflow using an external transaction reference, payment status API, webhook or settlement ledger.
+If reconciliation confirms that the payment succeeded, I would mark the operation as completed without executing it again.
+If reconciliation definitively confirms that the original transaction did not execute and cannot complete later, I would allow a controlled retry.
+If no reliable reconciliation mechanism exists, I would suspend automated execution and escalate the transaction for manual investigation.
+Temporal would maintain durable workflow execution, Kafka would provide reliable event delivery, and PostgreSQL would maintain the business transaction ledger.
+I would not claim exactly-once external execution unless the downstream system provides the necessary guarantees.
+
+
+Q:
+You discover that some autonomous agents are repeatedly calling expensive LLMs, retrieving excessive context and delegating tasks unnecessarily.
+How would you design a centralized model gateway and runtime budget enforcement mechanism to prevent runaway AI costs without significantly compromising response quality?
+I want you to explain the architecture, budget configuration, runtime enforcement, concurrent budget consumption and what happens when an agent exhausts its allocated budget midway through a workflow.
+
+A:
+Model gateway belongs to the execution plane
+You mentioned that the centralized model gateway comes under the control plane.
+The model policies belong to the control plane, but the model gateway that processes inference requests belongs to the execution plane.
+
+
+Context optimization should not simply slice context
+You suggested slicing context when it exceeds the maximum token limit.
+Blind truncation could remove important business information, security instructions or supporting evidence.
+A better approach would involve context prioritization
+
+
+Semantic caching introduces security risks
+Semantic caching is useful, but cached responses must not be shared indiscriminately across tenants.
+For example, two users may ask:
+"Show me customer campaign performance."
+Their authorized customer data could be completely different.
+A cache lookup should consider the following:
+Tenant ID.
+User authorization scope.
+Agent and model version.
+Data freshness.
+Policy version.
+Semantic similarity.
+Otherwise, caching could introduce cross-tenant data leakage.
+Draft models are different from cheaper model routing
+You mentioned using a draft model to reduce inference costs without compromising quality.
+There are two different concepts here.
+Concept
+Explanation
+Model routing
+Select a smaller or cheaper model based on task complexity
+Speculative decoding
+A draft model proposes tokens that a target model subsequently verifies
+Semantic caching
+Reuse previously generated responses for equivalent requests
+Prompt caching
+Reuse computation associated with repeated input prefixes
+
+
+
+
+Atomic budget enforcement
+race condition in distributed budget consumption.
+How to implement this
+Use an atomic reservation mechanism backed by:
+Redis Lua scripts.
+PostgreSQL atomic conditional updates.
+A strongly consistent distributed quota service.
+Model Gateway Architecture:
+
+
+
+
+Hierarchical Budget Configuration:
+
+budget_policy:
+
+  tenant:
+    monthly_budget_usd: 5000
+
+  application:
+    daily_budget_usd: 100
+
+  workflow:
+    max_cost_usd: 0.50
+    max_duration_seconds: 60
+    max_agent_delegations: 5
+
+  agent:
+    max_llm_calls: 5
+    max_tool_calls: 10
+    max_iterations: 3
+
+  model:
+    max_input_tokens: 4096
+    max_output_tokens: 1024
+
+  retrieval:
+    max_documents: 5
+
+  exhaustion_policy:
+    fallback_to_cheaper_model: true
+    return_partial_result: true
+    allow_automatic_budget_extension: false
+
+
+
+
+
+I would separate AI cost optimization from deterministic budget enforcement.
+The control plane would maintain model configurations, pricing, routing policies and hierarchical budgets at tenant, application, workflow and agent levels.
+The execution plane would provide a centralized model gateway through which all inference requests must pass.
+Before invoking a model, the gateway would optimize context, check secure semantic caches and select the most economical model that satisfies the required quality and security policies.
+It would then estimate the maximum inference cost and atomically reserve the required budget using Redis or PostgreSQL. This prevents parallel agents from independently consuming the same available budget.
+After inference completes, the gateway would reconcile the reservation against actual token consumption and release unused budget.
+I would also enforce maximum iterations, tool calls, agent delegations and workflow duration to prevent runaway execution.
+If the budget is exhausted, the runtime would select an approved cheaper model, skip optional steps, suspend execution or return a partial response. Additional budget would require explicit authorization.
+Finally, I would monitor cost per successful workflow, task completion rate, model quality, cache hit rate and budget violations to ensure that cost optimization does not degrade customer outcomes.
+EverNorth:
+
+Q: Introduce
+Centralized dashboard
+Position it as a reusable enterprise Agentic AI platform, not just a dashboard.
+Chain of agents
+Explain supervisor-based orchestration and why you selected it.
+Significant conversion uplift
+Provide verified numbers or avoid claiming an unquantified improvement.
+Using LLM for audience classification
+Differentiate LLM reasoning from propensity scoring and deterministic eligibility rules.
+Leadership experience
+Explain how you influence architecture across multiple engineering teams.
+Evernorth alignment
+Mention PHI protection, HIPAA requirements, patient safety, auditability and responsible AI.
+
+I bring 17 years of software engineering experience, including nine years of technical and engineering leadership, with expertise spanning distributed systems, cloud-native architectures, data governance and enterprise Agentic AI platforms.
+Currently, at JPMorgan Chase, I lead engineering efforts focused on transforming traditional marketing business workflows into governed, intelligent, agent-driven workflows.
+One of my key architectural responsibilities has been designing a reusable Agentic AI orchestration platform that combines LLM-based reasoning with deterministic business-rule execution.
+I drove architectural decisions across four major areas:
+A centralized control plane for agent configurations, policies and governance.
+An execution plane for multi-agent orchestration, tool invocation and workflow execution.
+A governance layer for controlled access, authorization and bounded agent autonomy.
+An observability layer for monitoring, evaluation, traceability and operational reliability.
+We adopted a supervisor-based orchestration pattern where a central agent interprets user intent and delegates responsibilities to specialized domain agents. This enables independent evolution of domain capabilities while maintaining centralized governance.
+From a business perspective, our solution reduced marketer onboarding turnaround time from approximately 30 days to three days, representing a 90% improvement. It also supported more effective audience identification and reduced manual handoffs across teams.
+Prior to JPMorgan Chase, I worked at IBM on Watson Knowledge Catalog, where I developed expertise in enterprise data governance and lineage. I also led cloud-native engineering initiatives at OpenText in the legal technology domain.
+What differentiates me as a Principal Engineer is my ability to connect business objectives with architectural decisions, establish reusable engineering patterns and drive technical alignment across teams.
+I see a strong opportunity to apply this experience at Evernorth. Healthcare, like financial services, demands strong data privacy, security, regulatory compliance and explainability.
+I would focus on building governed Agentic AI capabilities that improve operational efficiency while protecting patient information, enforcing least-privilege access, maintaining auditability and ensuring appropriate human oversight for high-risk decisions.
+My objective would be to enable enterprise-wide AI adoption without compromising reliability, security or trust.”
+Q:
+As the Principal Engineer responsible for this initiative, how would you design this platform from scratch?
+Specifically, I would like you to explain:
+How would you identify business requirements and define your architectural strategy?
+What components would belong to the control plane and execution plane?
+How would you support independent onboarding of new agents and business domains?
+How would you achieve scalability, availability and tenant isolation?
+How would you decide what to build internally versus adopting existing frameworks and managed services?
+A:
+
+Governance and security can be taken up later.
+Foundational security and governance must be present from day one, particularly in healthcare. Advanced capabilities can be phased in later.
+Kafka helps achieve availability.
+Kafka provides durable messaging, buffering and decoupling. High availability additionally requires redundancy, failover, health checks and disaster recovery.
+Tenant isolation using versioning.
+Versioning enables reproducibility. Tenant isolation requires identity enforcement, data partitioning, scoped credentials and resource isolation.
+Reconciliation before making an LLM call.
+Reconciliation is primarily needed before retrying an ambiguous, side-effect-producing operation.
+New agents require no code changes.
+Existing execution contracts can support configuration-driven onboarding, but new capabilities may require adapters or implementation code.
+External IAM determines authorization.
+IAM establishes identity and permissions; a policy decision point evaluates contextual policies, and a PEP enforces the decision.
+
+
+“I would start with business objectives rather than selecting an AI framework. I would engage business stakeholders, domain experts, security, compliance and engineering teams to understand the existing workflows, operational costs, request volumes, turnaround times and regulatory risks.
+I would prioritize use cases using a value-versus-feasibility matrix, incorporating business impact, implementation complexity and risk. However, foundational security and governance would be mandatory from day one.”
+Architectural strategy
+“I would establish a reusable enterprise platform with a clear separation between the control plane and execution plane.
+The control plane would manage versioned 
+agent definitions, 
+tool and model registries,
+ tenant configurations, 
+authorization policies, 
+cost budgets, 
+workflow definitions 
+ evaluation gates.
+The execution plane would contain the 
+Orchestrator,
+ durable workflow engine, 
+model gateway, 
+MCP gateway,
+ A2A communication layer, 
+context management, 
+RAG services 
+runtime policy enforcement.
+This separation allows independent scaling of runtime workloads while maintaining centralized governance and configuration management.”
+Agent onboarding
+“I would establish standardized agent manifests containing capabilities, input-output contracts, approved tools, model preferences, risk classifications and evaluation requirements.
+Domain teams could independently develop and register agents through a standardized onboarding process. Automated evaluation, security validation and approval gates would determine whether an agent is eligible for production deployment.
+Each workflow would pin the relevant approved configuration versions to ensure reproducibility.”
+Scalability
+“For one million requests per day, the average incoming traffic would be approximately 11.6 requests per second. However, I would design capacity around peak concurrency, workflow duration and downstream model and tool call amplification rather than averages.
+I would use stateless execution workers, horizontal autoscaling, durable workflow state, asynchronous messaging, backpressure, tenant quotas and model-provider rate limiting.
+For long-running workflows, I would consider Temporal for durable orchestration and Kafka for asynchronous events and workload decoupling.”
+Availability and reliability
+“To achieve 99.99% availability, I would design for approximately 4.4 minutes of downtime per month.
+I would deploy critical services across multiple availability zones, use highly available databases, implement health checks, circuit breakers, bounded retries, model-provider failover and disaster recovery.
+I would differentiate retryable failures from terminal and ambiguous failures. For side-effect-producing tool calls, I would enforce idempotency keys and reconcile uncertain outcomes before retrying.”
+Tenant isolation and security
+“Tenant isolation would be enforced across identity, data, execution and resource consumption.
+Every request would carry validated tenant, user and agent identity. Runtime policy enforcement would ensure that an agent accesses only authorized tools and data.
+I would implement tenant-scoped database access, isolated RAG retrieval, scoped credentials, encryption, PHI protection and per-tenant resource quotas.
+High-risk healthcare actions would require deterministic validation and appropriate human approval.”
+Build versus buy
+“I would avoid building commodity infrastructure unless there is a compelling business or regulatory requirement.
+I would adopt mature solutions for workflow orchestration, policy evaluation, identity management, messaging and observability.
+However, I would build organization-specific capabilities such as healthcare governance policies, agent onboarding standards, domain integrations and orchestration abstractions where they provide competitive or operational value.
+I would evaluate each decision against total cost of ownership, security, vendor lock-in, maintainability and time to market.”
+5. Suggested technology stack
+Component
+Technology options
+Control plane
+FastAPI, PostgreSQL, Pydantic
+Agent orchestration
+Google ADK, LangGraph, custom orchestration
+Durable workflows
+Temporal
+Messaging
+Apache Kafka
+Container orchestration
+Kubernetes
+Policy engine
+Open Policy Agent
+Identity
+OAuth 2.0, OIDC, workload identity
+Model gateway
+LiteLLM or enterprise model gateway
+RAG
+pgvector, OpenSearch
+Caching
+Redis
+Observability
+OpenTelemetry, Prometheus, Grafana
+Evaluation
+Phoenix, DeepEval, custom evaluation harness
+Deployment
+Terraform, Argo CD
+
+These are illustrative technology choices, not assumptions about Evernorth's internal stack.
+
