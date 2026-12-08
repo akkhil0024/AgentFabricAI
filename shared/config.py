@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: str = "development"
 
+    azure_openai_api_version: str = "2024-10-21"
+
     log_level: str = "INFO"
 
     max_agent_steps: int = Field(default=10, gt=0)

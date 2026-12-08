@@ -25,6 +25,15 @@ from services.control_plane.policy_registry.router import (
     router as policy_router
 )
 
+from uuid import uuid4
+
+from fastapi import Request
+
+from shared.request_context import (
+    correlation_id_context,
+    actor_id_context
+)
+
 
 settings = get_settings()
 
@@ -55,6 +64,47 @@ app.include_router(agent_router)
 app.include_router(tenant_router)
 app.include_router(resource_router)
 app.include_router(policy_router)
+
+
+
+@app.middleware("http")
+async def request_context_middleware(
+    request: Request,
+    call_next
+):
+
+    correlation_id = str(uuid4())
+
+    correlation_token = (
+        correlation_id_context.set(
+            correlation_id
+        )
+    )
+
+    actor_token = actor_id_context.set(
+        "local-dev-admin"
+    )
+
+    try:
+
+        response = await call_next(request)
+
+        response.headers[
+            "X-Correlation-ID"
+        ] = correlation_id
+
+        return response
+
+    finally:
+
+        correlation_id_context.reset(
+            correlation_token
+        )
+
+        actor_id_context.reset(
+            actor_token
+        )
+
 
 
 @app.get("/")
