@@ -9,6 +9,11 @@ app = FastAPI(
     version=settings.app_version
 )
 
+from services.execution_plane.model_gateway.router import (
+    router as model_gateway_router
+)
+
+app.include_router(model_gateway_router)
 
 @app.get("/health")
 def health():

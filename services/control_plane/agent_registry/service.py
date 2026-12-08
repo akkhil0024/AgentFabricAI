@@ -112,3 +112,53 @@ class AgentRegistryService:
             self.db.rollback()
 
             raise
+
+
+
+def register(self, definition):
+
+    try:
+
+        agent = self.repository.create(
+            definition
+        )
+
+        AuditService(self.db).record(
+
+            event_type=(
+                AuditEventType.AGENT_REGISTERED
+            ),
+
+            resource_type="agent",
+
+            resource_id=(
+                f"{agent.agent_id}:{agent.version}"
+            ),
+
+            new_state={
+
+                "agent_id": agent.agent_id,
+
+                "version": agent.version,
+
+                "name": agent.name,
+
+                "model_name": agent.model_name,
+
+                "capabilities": agent.capabilities,
+
+                "allowed_tools": agent.allowed_tools,
+
+                "active": agent.active
+            }
+        )
+
+        self.db.commit()
+
+        return agent
+
+    except Exception:
+
+        self.db.rollback()
+
+        raise

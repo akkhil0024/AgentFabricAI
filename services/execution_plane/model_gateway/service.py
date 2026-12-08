@@ -1,0 +1,212 @@
+from time import perf_counter
+
+import litellm
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from shared.config import get_settings
+
+from services.control_plane.policy_registry.service import (
+    PolicyService
+)
+
+from services.control_plane.policy_registry.schemas import (
+    PolicyDecisionRequest
+)
+
+from services.control_plane.policy_registry.models import (
+    AgentPolicy
+)
+
+from services.control_plane.resource_registry.repository import (
+    ResourceRepository
+)
+
+from services.control_plane.resource_registry.models import (
+    ModelDeployment
+)
+
+from services.control_plane.tenant_registry.models import (
+    Tenant
+)
+
+from .providers import resolve_provider
+from .schemas import ModelRequest, ModelResponse
+
+
+class ModelGatewayService:
+
+    def __init__(self, db: Session):
+
+        self.db = db
+
+        self.settings = get_settings()
+
+        self.policy_service = PolicyService(db)
+
+        self.model_repository = ResourceRepository(
+            db, ModelDeployment
+        )
+
+    def generate(
+        self,
+        request: ModelRequest
+    ) -> ModelResponse:
+
+        # 1. Evaluate existing AF-007 policy
+
+        decision = self.policy_service.evaluate(
+            PolicyDecisionRequest(
+                tenant_id=request.tenant_id,
+                agent_id=request.agent_id,
+                agent_version=request.agent_version,
+                resource_type="model",
+                resource_id=request.model_id
+            )
+        )
+
+        if decision.decision != "ALLOW":
+
+            raise HTTPException(
+                status_code=403,
+                detail=decision.reason
+            )
+
+        # 2. Retrieve approved model
+
+        model = self.model_repository.get(
+            request.model_id
+        )
+
+        if not model or not model.approved or not model.enabled:
+
+            raise HTTPException(
+                403,
+                "Model unavailable"
+            )
+
+        # 3. Retrieve applicable policy and tenant
+
+        policy = self.db.get(
+            AgentPolicy,
+            decision.policy_id
+        )
+
+        tenant = self.db.get(
+            Tenant,
+            request.tenant_id
+        )
+
+        if not policy or not policy.enabled or not tenant or not tenant.enabled:
+
+            raise HTTPException(
+                403,
+                "Runtime configuration unavailable"
+            )
+
+        # 4. Determine effective token limits
+
+        max_output = min(
+            policy.max_output_tokens,
+            model.max_output_tokens
+        )
+
+        max_context = min(
+            policy.max_context_tokens,
+            tenant.max_context_tokens,
+            model.max_context_tokens,
+            self.settings.max_context_tokens
+        )
+
+        if request.max_tokens > max_output:
+
+            raise HTTPException(
+                400,
+                "Output token limit exceeded"
+            )
+
+        messages = [
+            message.model_dump()
+            for message in request.messages
+        ]
+
+        # 5. Estimate input token count
+
+        try:
+
+            input_tokens = litellm.token_counter(
+                model=model.model_name.split("/")[-1],
+                messages=messages
+            )
+
+        except Exception:
+
+            raise HTTPException(
+                503,
+                "Unable to estimate input tokens"
+            ) from None
+
+        if input_tokens + request.max_tokens > max_context:
+
+            raise HTTPException(
+                400,
+                "Context token limit exceeded"
+            )
+
+        # 6. Resolve provider configuration
+
+        provider_config = resolve_provider(
+            model,
+            self.settings
+        )
+
+        # 7. Invoke the LLM
+
+        start = perf_counter()
+
+        try:
+
+            response = litellm.completion(
+                **provider_config,
+                messages=messages,
+                max_tokens=request.max_tokens,
+                timeout=self.settings.request_timeout_seconds,
+                num_retries=0
+            )
+
+            content = response.choices[0].message.content
+
+            if content is None:
+                raise ValueError("Missing text response")
+
+            usage = getattr(response, "usage", None)
+
+        except Exception:
+
+            raise HTTPException(
+                502,
+                "Model provider invocation failed"
+            ) from None
+
+        # 8. Return normalized response
+
+        return ModelResponse(
+            model_id=model.model_id,
+            provider=model.provider,
+            policy_id=decision.policy_id,
+            content=content,
+            input_tokens=getattr(
+                usage, "prompt_tokens", None
+            ),
+            output_tokens=getattr(
+                usage, "completion_tokens", None
+            ),
+            total_tokens=getattr(
+                usage, "total_tokens", None
+            ),
+            latency_ms=round(
+                (perf_counter() - start) * 1000,
+                2
+            )
+        )
