@@ -17,11 +17,9 @@ class DuplicateAgentVersionError(Exception):
 class AgentRegistryService:
 
     def __init__(self, db: Session):
-
         self.db = db
-
         self.repository = AgentRepository(db)
-
+        self.audit = AuditService(db)
 
     def register(self, definition: AgentCreate):
 
@@ -30,6 +28,17 @@ class AgentRegistryService:
             agent = self.repository.create(
                 definition
             )
+
+            self.audit.record(
+            event_type=AuditEventType.AGENT_REGISTERED,
+            resource_type="agent",
+            resource_id=(
+                f"{agent.agent_id}:{agent.version}"
+            ),
+            previous_state=None,
+            new_state=agent_snapshot(agent)
+        )
+
 
             self.db.commit()
 
@@ -92,6 +101,11 @@ class AgentRegistryService:
 
         try:
 
+            existing_agent = self.get(agent_id, version)
+
+            previous_state = agent_snapshot(existing_agent)
+            if not existing_agent.active:
+                return existing_agent
             agent = self.repository.deactivate(
                 agent_id,
                 version
@@ -102,7 +116,14 @@ class AgentRegistryService:
                 raise AgentNotFoundError(
                     "Agent version not found"
                 )
-
+            self.audit.record(
+            event_type=AuditEventType.AGENT_DEACTIVATED,
+            resource_type="agent",
+            resource_id=f"{agent_id}:{version}",
+            previous_state=previous_state,
+            new_state=agent_snapshot(agent)
+        )
+            
             self.db.commit()
 
             return agent
@@ -113,6 +134,25 @@ class AgentRegistryService:
 
             raise
 
+from services.control_plane.audit_registry.service import (
+    AuditService
+)
+
+from services.control_plane.audit_registry.schemas import (
+    AuditEventType
+)
+
+def agent_snapshot(agent):
+
+    return {
+        "agent_id": agent.agent_id,
+        "version": agent.version,
+        "name": agent.name,
+        "model_name": agent.model_name,
+        "capabilities": list(agent.capabilities),
+        "allowed_tools": list(agent.allowed_tools),
+        "active": agent.active
+    }
 
 
 def register(self, definition):

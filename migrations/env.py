@@ -24,6 +24,12 @@ from services.control_plane.policy_registry import (
     models as policy_models
 )
 
+from services.control_plane.audit_registry import (
+    models as audit_models
+)
+
+from services.control_plane.models import config_version
+
 
 config = context.config
 
