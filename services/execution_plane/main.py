@@ -22,6 +22,12 @@ from services.execution_plane.orchestration.router import (
 
 app.include_router(orchestration_router)
 
+from services.execution_plane.async_execution.router import (
+    router as async_execution_router
+)
+
+app.include_router(async_execution_router)
+
 @app.get("/health")
 def health():
 
