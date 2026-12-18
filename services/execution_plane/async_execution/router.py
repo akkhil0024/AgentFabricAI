@@ -1,155 +1,51 @@
-import os
+from datetime import timedelta
+from uuid import UUID, uuid4
+from fastapi import APIRouter, HTTPException, Depends, Response
+from temporalio.service import RPCError, RPCStatusCode
+from temporalio.client import WorkflowExecutionStatus
+from shared.security.authentication import authenticate
+from shared.security.identity import Principal
+from shared.security.guards import validate_input, sanitize
+from services.execution_plane.durable_execution.client import connect, TASK_QUEUE
+from services.execution_plane.durable_execution.identity import scoped_id, grant
+from .schemas import WorkflowRequest, WorkflowSubmission, WorkflowRecord, WorkflowStatus
 
-from uuid import UUID
+router = APIRouter(prefix="/runtime/workflows", tags=["Asynchronous Execution"])
 
-from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    HTTPException,
-    Depends,
-    Response
-)
+@router.post("", response_model=WorkflowSubmission, status_code=202)
+async def submit_workflow(request: WorkflowRequest, response: Response,
+                          principal: Principal = Depends(authenticate)):
+    principal.require("AgentFabric.Execute")
+    message = sanitize(validate_input(request.message))
+    workflow_id = str(uuid4())
+    try:
+        client = await connect()
+        await client.start_workflow("AgentWorkflow",
+            {"grant": grant(principal), "message": message, "workflow_id": workflow_id},
+            id=scoped_id(principal.tenant_id, principal.user_id, workflow_id),
+            task_queue=TASK_QUEUE, execution_timeout=timedelta(minutes=5))
+    except RPCError:
+        raise HTTPException(503, "Workflow service unavailable") from None
+    url = f"/runtime/workflows/{workflow_id}"
+    response.headers["Location"] = url
+    return WorkflowSubmission(workflow_id=workflow_id, status=WorkflowStatus.SUBMITTED,
+                              status_url=url)
 
-from redis.asyncio import Redis
-
-from shared.config import get_settings
-
-from .repository import WorkflowRepository
-from .service import AsyncExecutionService
-
-from .schemas import (
-    WorkflowRequest,
-    WorkflowSubmission,
-    WorkflowRecord
-)
-
-
-router = APIRouter(
-    prefix="/runtime/workflows",
-    tags=["Asynchronous Execution"]
-)
-
-
-def get_tenant_id() -> str:
-
-    settings = get_settings()
-
-    if settings.environment != "development":
-
-        raise HTTPException(
-            status_code=503,
-            detail="Authentication integration required"
-        )
-
-    tenant_id = os.getenv("DEV_TENANT_ID")
-
-    if not tenant_id:
-
-        raise HTTPException(
-            status_code=503,
-            detail="Development tenant not configured"
-        )
-
-    return tenant_id
-
-
-async def execute_background(
-    tenant_id: str,
-    workflow_id: str,
-    message: str
-):
-
-    settings = get_settings()
-
-    async with Redis.from_url(
-        settings.redis_url,
-        decode_responses=True
-    ) as redis_client:
-
-        repository = WorkflowRepository(redis_client)
-
-        service = AsyncExecutionService(repository)
-
-        await service.execute(
-            tenant_id,
-            workflow_id,
-            message
-        )
-
-
-@router.post(
-    "",
-    response_model=WorkflowSubmission,
-    status_code=202
-)
-async def submit_workflow(
-    request: WorkflowRequest,
-    background_tasks: BackgroundTasks,
-    response: Response,
-    tenant_id: str = Depends(get_tenant_id)
-):
-
-    settings = get_settings()
-
-    async with Redis.from_url(
-        settings.redis_url,
-        decode_responses=True
-    ) as redis_client:
-
-        repository = WorkflowRepository(redis_client)
-
-        service = AsyncExecutionService(repository)
-
-        record = await service.submit(tenant_id)
-
-    background_tasks.add_task(
-        execute_background,
-        tenant_id,
-        record.workflow_id,
-        request.message
-    )
-
-    status_url = (
-        f"/runtime/workflows/{record.workflow_id}"
-    )
-
-    response.headers["Location"] = status_url
-
-    return WorkflowSubmission(
-        workflow_id=record.workflow_id,
-        status=record.status,
-        status_url=status_url
-    )
-
-
-@router.get(
-    "/{workflow_id}",
-    response_model=WorkflowRecord
-)
-async def get_workflow_status(
-    workflow_id: UUID,
-    tenant_id: str = Depends(get_tenant_id)
-):
-
-    settings = get_settings()
-
-    async with Redis.from_url(
-        settings.redis_url,
-        decode_responses=True
-    ) as redis_client:
-
-        repository = WorkflowRepository(redis_client)
-
-        record = await repository.get(
-            tenant_id,
-            str(workflow_id)
-        )
-
-    if record is None:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Workflow not found"
-        )
-
-    return record
+@router.get("/{workflow_id}", response_model=WorkflowRecord)
+async def get_workflow_status(workflow_id: UUID, principal: Principal = Depends(authenticate)):
+    principal.require("AgentFabric.Execute")
+    try:
+        client = await connect()
+        handle = client.get_workflow_handle(scoped_id(principal.tenant_id, principal.user_id, str(workflow_id)))
+        description = await handle.describe()
+        state = description.status
+        result = await handle.result() if state == WorkflowExecutionStatus.COMPLETED else None
+    except RPCError as exc:
+        raise HTTPException(404 if exc.status == RPCStatusCode.NOT_FOUND else 503,
+                            "Workflow unavailable") from None
+    status = (WorkflowStatus.COMPLETED if state == WorkflowExecutionStatus.COMPLETED else
+              WorkflowStatus.RUNNING if state == WorkflowExecutionStatus.RUNNING else WorkflowStatus.FAILED)
+    return WorkflowRecord(workflow_id=str(workflow_id), tenant_id=principal.tenant_id,
+        owner_id=principal.user_id, status=status, created_at=description.start_time,
+        updated_at=description.close_time or description.start_time, result=result,
+        error="Workflow execution failed" if status == WorkflowStatus.FAILED else None)

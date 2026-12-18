@@ -1,0 +1,21 @@
+from datetime import timedelta
+from temporalio import workflow
+from temporalio.common import RetryPolicy
+
+@workflow.defn
+class AgentWorkflow:
+    @workflow.run
+    async def run(self, request: dict) -> dict:
+        routing = await workflow.execute_activity(
+            "agentfabric_classify", request,
+            start_to_close_timeout=timedelta(seconds=60),
+            schedule_to_close_timeout=timedelta(seconds=180),
+            retry_policy=RetryPolicy(maximum_attempts=2))
+        if routing["target_agent"] == "clarification":
+            return {"request_id": request["workflow_id"], "status": "clarification",
+                    "response": "Please clarify your request.", "execution_steps": 1}
+        return await workflow.execute_activity(
+            "agentfabric_specialist", {**request, "routing": routing},
+            start_to_close_timeout=timedelta(seconds=60),
+            schedule_to_close_timeout=timedelta(seconds=180),
+            retry_policy=RetryPolicy(maximum_attempts=2))
