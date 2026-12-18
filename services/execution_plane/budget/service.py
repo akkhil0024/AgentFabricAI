@@ -7,7 +7,11 @@ RESERVE = """
 if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 1 then return 1 end
 local tokens = tonumber(redis.call('HGET', KEYS[1], 'tokens') or '0')
 local cost = tonumber(redis.call('HGET', KEYS[1], 'cost') or '0')
+local workflow = tonumber(redis.call('GET', KEYS[2]) or '0')
+if workflow+tonumber(ARGV[2]) > tonumber(ARGV[6]) then return 0 end
 if tokens+tonumber(ARGV[2]) > tonumber(ARGV[4]) or cost+tonumber(ARGV[3]) > tonumber(ARGV[5]) then return 0 end
+redis.call('INCRBY', KEYS[2], ARGV[2])
+redis.call('EXPIRE', KEYS[2], 172800)
 redis.call('HINCRBY', KEYS[1], 'tokens', ARGV[2])
 redis.call('HINCRBY', KEYS[1], 'cost', ARGV[3])
 redis.call('HSET', KEYS[1], ARGV[1], ARGV[2]..':'..ARGV[3])
@@ -25,18 +29,19 @@ return 1
 """
 
 class Budget:
-    def __init__(self, redis, tenant_id, day=None):
+    def __init__(self, redis, tenant_id, day=None, workflow_id=None):
         day = day or datetime.now(timezone.utc).date().isoformat()
         self.key = "af:budget:{" + sha256(tenant_id.encode()).hexdigest() + "}:" + day
         self.redis = redis
-    def reserve(self, tokens, cost, token_limit, cost_limit):
+        self.workflow_key = self.key.rsplit(":", 1)[0] + ":workflow:" + (workflow_id or "test")
+    def reserve(self, tokens, cost, token_limit, cost_limit, workflow_limit=10**12):
         if min(tokens, cost, token_limit, cost_limit) < 0 or tokens == 0:
             raise ValueError("Invalid budget")
         if max(tokens,cost,token_limit,cost_limit) > 10**12:
             raise ValueError("Budget outside safe integer range")
         reservation = str(uuid4())
-        if self.redis.eval(RESERVE, 1, self.key, reservation, tokens, cost,
-                           token_limit, cost_limit):
+        if self.redis.eval(RESERVE, 2, self.key, self.workflow_key, reservation, tokens, cost,
+                           token_limit, cost_limit, workflow_limit):
             return reservation
         return None
     def settle(self, reservation, tokens, cost):

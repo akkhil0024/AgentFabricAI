@@ -8,6 +8,7 @@ import litellm
 from services.execution_plane.resilience.retry import transient_status, activity_retryable
 from services.execution_plane.resilience.circuit import Circuit, model_candidates
 from services.execution_plane.budget.service import Budget, estimated_cost
+from services.execution_plane.resilience.limits import check_steps
 from redis import Redis
 from redis.exceptions import RedisError
 
@@ -150,6 +151,8 @@ class ModelGatewayService:
             max_tool_calls=0,
         ))
 
+        check_steps(identity.steps, min(policy.max_agent_steps, tenant.max_agent_steps, self.settings.max_agent_steps))
+
         # 4. Determine effective token limits
 
         max_output = min(
@@ -215,9 +218,9 @@ class ModelGatewayService:
         try:
             estimate = estimated_cost(input_tokens, request.max_tokens, rates)
             with Redis.from_url(self.settings.redis_url, socket_timeout=3, socket_connect_timeout=3) as redis:
-                budget = Budget(redis, tenant.tenant_id)
+                budget = Budget(redis, tenant.tenant_id, workflow_id=identity.workflow_id)
                 reservation = budget.reserve(input_tokens + request.max_tokens, estimate,
-                    tenant.daily_token_limit, tenant.daily_budget_cents * 10000)
+                    tenant.daily_token_limit, tenant.daily_budget_cents * 10000, self.settings.max_workflow_tokens)
             if not reservation:
                 raise HTTPException(429, "Tenant budget exceeded")
         except ValueError:

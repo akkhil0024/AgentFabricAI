@@ -85,6 +85,8 @@ class Settings(BaseSettings):
 
     opa_url: str = "http://localhost:8181"
 
+    max_workflow_tokens: int = Field(default=20000, gt=0, le=10**12)
+    max_workflow_seconds: int = Field(default=300, gt=0, le=3600)
     model_token_rates_microusd: dict[str, tuple[int, int]] = Field(default_factory=dict)
     model_fallbacks: dict[str, list[str]] = Field(default_factory=dict)
     circuit_failure_threshold: int = Field(default=5, gt=0)
