@@ -1,6 +1,7 @@
 from time import perf_counter
 from shared.security.identity import require_identity
 from shared.security.enforcement import authorize, require_allow
+from shared.security.guards import sanitize
 from shared.security.audit import audit
 
 import litellm
@@ -141,7 +142,9 @@ class ModelGatewayService:
             )
 
         messages = [
-            message.model_dump()
+            {"role": message.role, "content": (
+                message.content if message.role == "system" else sanitize(message.content)
+            )}
             for message in request.messages
         ]
 
@@ -203,6 +206,7 @@ class ModelGatewayService:
                 "Model provider invocation failed"
             ) from None
 
+        content = sanitize(content)
         audit("MODEL_INVOKED", resource_id=model.model_id, decision="ALLOW")
 
         # 8. Return normalized response
