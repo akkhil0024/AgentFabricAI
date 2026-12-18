@@ -1,0 +1,22 @@
+orchestration:
+  strategy: supervisor_specialist
+  max_delegations: 1
+
+  supervisor:
+    agent_id: supervisor
+    version: "1.0.0"
+
+  specialists:
+    knowledge:
+      agent_id: knowledge-agent
+      version: "1.0.0"
+
+    analytics:
+      agent_id: analytics-agent
+      version: "1.0.0"
+
+    compliance:
+      agent_id: compliance-agent
+      version: "1.0.0"
+
+  fallback: clarification
