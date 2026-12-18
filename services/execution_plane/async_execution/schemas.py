@@ -33,6 +33,7 @@ class WorkflowRecord(BaseModel):
 
     workflow_id: str
     tenant_id: str
+    owner_id: str | None = None
     status: WorkflowStatus
 
     created_at: datetime
