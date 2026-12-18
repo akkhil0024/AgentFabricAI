@@ -45,9 +45,10 @@ class WorkflowRepository:
         if data is None:
             return None
 
-        return WorkflowRecord.model_validate_json(
-            data
-        )
+        record = WorkflowRecord.model_validate_json(data)
+        if record.tenant_id != tenant_id or record.workflow_id != workflow_id:
+            return None
+        return record
     async def claim(self, expected: WorkflowRecord, running: WorkflowRecord) -> bool:
         key = self.key(expected.tenant_id, expected.workflow_id)
         async with self.redis.pipeline(transaction=True) as pipe:

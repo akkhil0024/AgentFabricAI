@@ -87,7 +87,7 @@ def retrieve(principal, workflow_id):
     with SessionLocal.begin() as db:
         set_tenant(db, principal.tenant_id)
         row = db.get(Approval, workflow_id)
-        if not row or (row.requested_by != principal.user_id
+        if not row or row.tenant_id != principal.tenant_id or (row.requested_by != principal.user_id
                        and "AgentFabric.Approve" not in principal.scopes):
             raise HTTPException(404, "Workflow not found")
         if row.requested_by == principal.user_id:
@@ -102,7 +102,7 @@ def decide(principal, workflow_id, approved):
         set_tenant(db, principal.tenant_id)
         row = db.execute(select(Approval).where(
             Approval.workflow_id == workflow_id).with_for_update()).scalar_one_or_none()
-        if not row:
+        if not row or row.tenant_id != principal.tenant_id:
             raise HTTPException(404, "Workflow not found")
         if row.requested_by == principal.user_id:
             raise HTTPException(403, "Self-approval forbidden")
