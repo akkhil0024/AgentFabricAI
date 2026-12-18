@@ -11,5 +11,6 @@ httpx
 psycopg[binary]
 redis
 temporalio
-
+litellm
+agent-framework --pre
 

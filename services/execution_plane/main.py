@@ -15,6 +15,13 @@ from services.execution_plane.model_gateway.router import (
 
 app.include_router(model_gateway_router)
 
+
+from services.execution_plane.orchestration.router import (
+    router as orchestration_router
+)
+
+app.include_router(orchestration_router)
+
 @app.get("/health")
 def health():
 
