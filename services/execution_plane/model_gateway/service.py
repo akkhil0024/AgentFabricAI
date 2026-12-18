@@ -1,4 +1,7 @@
 from time import perf_counter
+from shared.security.identity import require_identity
+from shared.security.enforcement import authorize, require_allow
+from shared.security.audit import audit
 
 import litellm
 
@@ -54,6 +57,7 @@ class ModelGatewayService:
         request: ModelRequest
     ) -> ModelResponse:
 
+        identity = require_identity(request.tenant_id, request.agent_id, request.agent_version)
         # 1. Evaluate existing AF-007 policy
 
         decision = self.policy_service.evaluate(
@@ -104,6 +108,16 @@ class ModelGatewayService:
                 403,
                 "Runtime configuration unavailable"
             )
+
+        require_allow(authorize(
+            identity, resource_id=model.model_id, approved=model.approved,
+            enabled=model.enabled, allowed=policy.allowed_models,
+            scope="AgentFabric.Execute", risk="LOW",
+            registry_decision=decision.decision,
+            max_steps=min(policy.max_agent_steps, tenant.max_agent_steps,
+                          self.settings.max_agent_steps),
+            max_tool_calls=0,
+        ))
 
         # 4. Determine effective token limits
 
@@ -188,6 +202,8 @@ class ModelGatewayService:
                 502,
                 "Model provider invocation failed"
             ) from None
+
+        audit("MODEL_INVOKED", resource_id=model.model_id, decision="ALLOW")
 
         # 8. Return normalized response
 
