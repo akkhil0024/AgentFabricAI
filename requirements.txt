@@ -16,5 +16,9 @@ agent-framework --pre
 
 
 PyJWT[crypto]
+presidio-analyzer
+presidio-anonymizer
+spacy
+
 pytest-asyncio
 fakeredis
