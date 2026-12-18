@@ -1,4 +1,11 @@
 import pytest
+from time import time
+from shared.security.identity import Principal
+
+def principal_fixture():
+    return Principal("user-1", "tenant-001", frozenset({"AgentFabric.Execute"}),
+                     int(time()) + 100, frozenset({"supervisor", "analytics-agent"}))
+
 import fakeredis.aioredis
 
 from unittest.mock import AsyncMock, patch
@@ -29,7 +36,7 @@ async def test_workflow_submission():
 
         service = AsyncExecutionService(repository)
 
-        record = await service.submit("tenant-001")
+        record = await service.submit("tenant-001", "user-1")
 
         assert record.workflow_id is not None
 
@@ -52,7 +59,7 @@ async def test_workflow_completion():
         repository = WorkflowRepository(redis)
         service = AsyncExecutionService(repository)
 
-        record = await service.submit("tenant-001")
+        record = await service.submit("tenant-001", "user-1")
 
         mock_result = AgentResponse(
             request_id=record.workflow_id,
@@ -62,7 +69,8 @@ async def test_workflow_completion():
             execution_steps=2
         )
 
-        with patch(
+        with patch("services.execution_plane.async_execution.service.refresh_principal",
+                   side_effect=lambda p: p), patch(
             "services.execution_plane.async_execution.service.run_workflow",
             new_callable=AsyncMock
         ) as mock_workflow:
@@ -72,7 +80,7 @@ async def test_workflow_completion():
             await service.execute(
                 "tenant-001",
                 record.workflow_id,
-                "Analyze campaign"
+                "Analyze campaign", principal_fixture()
             )
 
             mock_workflow.assert_awaited_once()
@@ -94,9 +102,10 @@ async def test_workflow_failure():
         repository = WorkflowRepository(redis)
         service = AsyncExecutionService(repository)
 
-        record = await service.submit("tenant-001")
+        record = await service.submit("tenant-001", "user-1")
 
-        with patch(
+        with patch("services.execution_plane.async_execution.service.refresh_principal",
+                   side_effect=lambda p: p), patch(
             "services.execution_plane.async_execution.service.run_workflow",
             new_callable=AsyncMock
         ) as mock_workflow:
@@ -108,7 +117,7 @@ async def test_workflow_failure():
             await service.execute(
                 "tenant-001",
                 record.workflow_id,
-                "Analyze campaign"
+                "Analyze campaign", principal_fixture()
             )
 
         saved = await repository.get(
@@ -128,7 +137,7 @@ async def test_tenant_isolation():
         repository = WorkflowRepository(redis)
         service = AsyncExecutionService(repository)
 
-        record = await service.submit("tenant-001")
+        record = await service.submit("tenant-001", "user-1")
 
         result = await repository.get(
             "tenant-002",

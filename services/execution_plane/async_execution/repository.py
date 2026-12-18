@@ -1,4 +1,5 @@
 from redis.asyncio import Redis
+from redis.exceptions import WatchError
 
 from shared.config import get_settings
 
@@ -47,3 +48,17 @@ class WorkflowRepository:
         return WorkflowRecord.model_validate_json(
             data
         )
+    async def claim(self, expected: WorkflowRecord, running: WorkflowRecord) -> bool:
+        key = self.key(expected.tenant_id, expected.workflow_id)
+        async with self.redis.pipeline(transaction=True) as pipe:
+            try:
+                await pipe.watch(key)
+                raw = await pipe.get(key)
+                if raw is None or WorkflowRecord.model_validate_json(raw) != expected:
+                    return False
+                pipe.multi()
+                pipe.set(key, running.model_dump_json(), ex=self.settings.workflow_ttl_seconds)
+                await pipe.execute()
+                return True
+            except WatchError:
+                return False

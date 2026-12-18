@@ -1,4 +1,6 @@
-import os
+from shared.security.authentication import authenticate
+from shared.security.identity import Principal
+from shared.security.guards import validate_input
 
 from uuid import UUID
 
@@ -30,33 +32,11 @@ router = APIRouter(
 )
 
 
-def get_tenant_id() -> str:
-
-    settings = get_settings()
-
-    if settings.environment != "development":
-
-        raise HTTPException(
-            status_code=503,
-            detail="Authentication integration required"
-        )
-
-    tenant_id = os.getenv("DEV_TENANT_ID")
-
-    if not tenant_id:
-
-        raise HTTPException(
-            status_code=503,
-            detail="Development tenant not configured"
-        )
-
-    return tenant_id
-
-
 async def execute_background(
     tenant_id: str,
     workflow_id: str,
-    message: str
+    message: str,
+    principal: Principal
 ):
 
     settings = get_settings()
@@ -73,7 +53,7 @@ async def execute_background(
         await service.execute(
             tenant_id,
             workflow_id,
-            message
+            message, principal
         )
 
 
@@ -86,9 +66,12 @@ async def submit_workflow(
     request: WorkflowRequest,
     background_tasks: BackgroundTasks,
     response: Response,
-    tenant_id: str = Depends(get_tenant_id)
+    principal: Principal = Depends(authenticate)
 ):
 
+    principal.require("AgentFabric.Execute")
+    tenant_id = principal.tenant_id
+    message = validate_input(request.message)
     settings = get_settings()
 
     async with Redis.from_url(
@@ -100,13 +83,13 @@ async def submit_workflow(
 
         service = AsyncExecutionService(repository)
 
-        record = await service.submit(tenant_id)
+        record = await service.submit(tenant_id, principal.user_id)
 
     background_tasks.add_task(
         execute_background,
         tenant_id,
         record.workflow_id,
-        request.message
+        message, principal
     )
 
     status_url = (
@@ -128,9 +111,11 @@ async def submit_workflow(
 )
 async def get_workflow_status(
     workflow_id: UUID,
-    tenant_id: str = Depends(get_tenant_id)
+    principal: Principal = Depends(authenticate)
 ):
 
+    principal.require("AgentFabric.Execute")
+    tenant_id = principal.tenant_id
     settings = get_settings()
 
     async with Redis.from_url(
@@ -145,7 +130,7 @@ async def get_workflow_status(
             str(workflow_id)
         )
 
-    if record is None:
+    if record is None or record.owner_id != principal.user_id:
 
         raise HTTPException(
             status_code=404,

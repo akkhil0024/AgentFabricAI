@@ -1,4 +1,6 @@
 import asyncio
+from shared.security.identity import require_identity, execution_context
+from shared.security.audit import audit
 
 from .supervisor import classify_request
 from .gateway_adapter import invoke_agent
@@ -18,6 +20,7 @@ async def run_workflow(
     message: str
 ) -> AgentResponse:
 
+    identity = require_identity(tenant_id, "supervisor", "1.0.0")
     decision = await asyncio.to_thread(
         classify_request,
         tenant_id,
@@ -36,13 +39,13 @@ async def run_workflow(
 
     agent_id, version = target
 
-    response = await asyncio.to_thread(
-        invoke_agent,
-        tenant_id=tenant_id,
-        agent_id=agent_id,
-        version=version,
-        message=message
-    )
+    child = identity.delegate(agent_id, version)
+    with execution_context(child):
+        audit("AGENT_DELEGATED", resource_id=agent_id, decision="ALLOW")
+        response = await asyncio.to_thread(
+            invoke_agent, tenant_id=tenant_id, agent_id=agent_id,
+            version=version, message=message
+        )
 
     return AgentResponse(
         request_id=request_id,
