@@ -5,6 +5,8 @@ from temporalio.exceptions import ApplicationError
 from shared.security.authentication import refresh_principal
 from shared.security.identity import Principal, ExecutionIdentity, execution_context
 from services.execution_plane.orchestration.supervisor import classify_request
+from services.execution_plane.orchestration.plan_validator import validate_plan
+from shared.config import get_settings
 from services.execution_plane.orchestration.workflow import SPECIALISTS
 from services.execution_plane.orchestration.gateway_adapter import invoke_agent
 
@@ -26,6 +28,13 @@ def specialist(request):
     if target is None:
         raise HTTPException(400, "Invalid routing")
     agent, version = target
+    try:
+        validate_plan([{"id": "supervisor", "agent": "supervisor"},
+                       {"id": "specialist", "agent": agent, "depends_on": ["supervisor"]}],
+                      max_steps=get_settings().max_agent_steps,
+                      allowed_agents=set(root.principal.agents))
+    except ValueError:
+        raise HTTPException(403, "Invalid execution plan") from None
     with execution_context(root.delegate(agent, version)):
         result = invoke_agent(root.principal.tenant_id, agent, version, request["message"])
     return {"request_id": request["workflow_id"], "delegated_agent": agent,
