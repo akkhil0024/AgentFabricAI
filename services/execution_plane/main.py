@@ -48,3 +48,7 @@ def runtime_limits():
         "request_timeout_seconds":
             settings.request_timeout_seconds
     }
+
+
+from services.execution_plane.approvals.router import router as approvals_router
+app.include_router(approvals_router)
