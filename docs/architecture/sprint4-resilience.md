@@ -12,3 +12,6 @@ Validate the existing supervisor-to-specialist plan prior to delegation. The reu
 
 ## AG-40
 Apply the reviewed migration with the migration owner; grant restricted runtime role SELECT/INSERT/UPDATE on execution_operations. The approval demo records intent with submission and outcome with approval resolution. RLS uses the Sprint 3 tenant transaction context. No raw arguments stored in ledger. Legacy approval records are created on resolution if necessary; external tools remain unsupported.
+
+## AG-39
+The unique composite key and row lock serialize concurrent requests. Existing approval authorization runs first; synthetic preview uses execute_once and commits in the same transaction. Repeat approvals remain rejected by the approval API. For real MCP/REST effects, downstream idempotency and UNKNOWN reconciliation are required; do not wrap arbitrary network effects in execute_once. Run concurrent DB integration tests before release.
