@@ -1,0 +1,1404 @@
+# **AgentFabricAI — Complete local setup and execution guide**
+
+I reviewed the current `main` branch of your [AgentFabricAI GitHub repository](https://github.com/akkhil0024/AgentFabricAI?utm_source=chatgpt.com), including its README, Docker Compose configuration, Python dependencies, authentication, database migrations and Temporal worker.
+
+The following steps are tailored to your macOS development environment and existing repository location:
+
+`/Users/akhil/Desktop/agenticRepo/AgentFabricAI`
+
+**Important:** Some instructions in the repository's README are outdated. In particular, `requirements.lock.txt` is not available on `main`; use `requirements.txt`. The latest runtime also requires authenticated Microsoft Entra identities for protected APIs.
+
+## **1. Understand what you will run locally**
+
+**Developer / Swagger / API client**
+
+**Control Plane**\
+Port 8000
+
+Registries and policies
+
+**Execution Plane**\
+Port 8001
+
+Agent orchestration
+
+**Docker Compose infrastructure**
+
+**PostgreSQL**
+
+Port 5432
+
+**Redis**
+
+Port 6379
+
+**OPA**
+
+Port 8181
+
+**Temporal**
+
+Port 7233
+
+Temporal UI — Port 8080
+
+**Python Temporal Worker**
+
+agentfabric-workflows task queue
+
+**LiteLLM Model Gateway**
+
+Azure OpenAI / OpenRouter
+
+Python application services run directly on your Mac, while Docker runs the supporting infrastructure.
+
+# **Phase 1 — Environment setup**
+
+## **Step 1: Verify prerequisites**
+
+You will need:
+
+| Software                   | Recommended                          |
+| -------------------------- | ------------------------------------ |
+| Python                     | 3.11                                 |
+| Git                        | Installed                            |
+| Docker Desktop             | Running                              |
+| Docker Compose             | V2                                   |
+| VS Code                    | Optional                             |
+| Azure Entra ID             | Required for protected API execution |
+| Azure OpenAI or OpenRouter | Required for real LLM inference      |
+
+Verify installations:
+
+```
+python3 --version
+git --version
+docker --version
+docker compose version
+docker info
+```
+
+If Python 3.11 is not installed and you use Homebrew:
+
+```
+brew install python@3.11
+```
+
+Because you previously encountered an `ENOSPC` error, also check available disk space before downloading Docker images and Python libraries:
+
+```
+df -h
+docker system df
+```
+
+## **Step 2: Clone or update the repository**
+
+For a new installation:
+
+```
+cd ~/Desktop/agenticRepo
+
+git clone https://github.com/akkhil0024/AgentFabricAI.git
+
+cd AgentFabricAI
+```
+
+Since you already have the repository locally, you can instead run:
+
+```
+cd /Users/akhil/Desktop/agenticRepo/AgentFabricAI
+
+git status
+git switch main
+git pull --ff-only origin main
+```
+
+If you have uncommitted changes, review and preserve them before switching branches.
+
+Verify the branch:
+
+```
+git branch --show-current
+git log -1 --oneline
+```
+
+Start with `main` before attempting to run the Sprint 4 feature branches.
+
+## **Step 3: Create a virtual environment**
+
+From the repository root:
+
+```
+python3.11 -m venv .venv
+```
+
+Activate it:
+
+```
+source .venv/bin/activate
+```
+
+Upgrade package installation tools:
+
+```
+python -m pip install --upgrade pip setuptools wheel
+```
+
+Verify the interpreter:
+
+```
+which python
+python --version
+```
+
+The path should point inside:
+
+```
+AgentFabricAI/.venv/bin/python
+```
+
+## **Step 4: Install Python dependencies**
+
+Repository reference: [requirements.txt](https://github.com/akkhil0024/AgentFabricAI/blob/main/requirements.txt?utm_source=chatgpt.com)
+
+```
+python -m pip install -r requirements.txt
+```
+
+If installation fails specifically on the Microsoft Agent Framework prerelease dependency, install the remaining requirements separately and then install Agent Framework:
+
+```
+grep -v '^agent-framework' requirements.txt > /tmp/agentfabric-requirements.txt
+
+python -m pip install -r /tmp/agentfabric-requirements.txt
+
+python -m pip install --pre agent-framework
+```
+
+Verify dependency compatibility:
+
+```
+python -m pip check
+```
+
+Verify important imports:
+
+```
+python -c "import fastapi, sqlalchemy, litellm, redis, temporalio, jwt; print('Dependencies OK')"
+```
+
+This should also address the earlier error you encountered:
+
+```
+ModuleNotFoundError: No module named 'litellm'
+```
+
+## **Step 5: Install the NLP model for PII detection**
+
+Your Sprint 3 implementation uses Microsoft Presidio and spaCy for personal information detection.
+
+```
+python -m spacy download en_core_web_lg
+```
+
+Verify Presidio initialization:
+
+```
+python -c "from presidio_analyzer import AnalyzerEngine; AnalyzerEngine(); print('Presidio ready')"
+```
+
+Repository reference: [shared/security/guards.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/shared/security/guards.py?utm_source=chatgpt.com)
+
+Without a working NLP model, governed agent execution may return:
+
+```
+503 Data protection unavailable
+```
+
+# **Phase 2 — Infrastructure setup**
+
+## **Step 6: Configure environment variables**
+
+Copy the environment template if you do not already have a `.env` file.
+
+```
+test -f .env || cp .env.example .env
+```
+
+Generate a password for your disposable local PostgreSQL instance:
+
+```
+python -c "import secrets; print(secrets.token_hex(24))"
+```
+
+Open your environment file:
+
+```
+open -e .env
+```
+
+Configure it as follows, replacing placeholders with your actual local values:
+
+```
+POSTGRES_USER=agentfabric
+POSTGRES_PASSWORD=YOUR_GENERATED_PASSWORD
+POSTGRES_DB=agentfabric
+
+DATABASE_URL=postgresql+psycopg://agentfabric:YOUR_GENERATED_PASSWORD@localhost:5432/agentfabric
+
+REDIS_URL=redis://localhost:6379/0
+
+OPA_URL=http://localhost:8181
+
+TEMPORAL_ADDRESS=localhost:7233
+TEMPORAL_NAMESPACE=default
+
+AZURE_OPENAI_ENDPOINT=
+AZURE_OPENAI_API_KEY=
+AZURE_OPENAI_API_VERSION=2024-10-21
+
+OPENROUTER_API_KEY=
+```
+
+For initial database migrations, `DATABASE_URL` points to the database owner. You will change it to a restricted runtime user later.
+
+Protect the file:
+
+```
+chmod 600 .env
+git check-ignore .env
+```
+
+Repository references:
+
+- [.env.example](https://github.com/akkhil0024/AgentFabricAI/blob/main/.env.example?utm_source=chatgpt.com)
+- [shared/config.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/shared/config.py?utm_source=chatgpt.com)
+- [configs/platform.yaml](https://github.com/akkhil0024/AgentFabricAI/blob/main/configs/platform.yaml?utm_source=chatgpt.com)
+
+Never commit actual passwords, API keys or tokens.
+
+## **Step 7: Start Docker infrastructure**
+
+Start Docker Desktop first.
+
+Then execute:
+
+```
+docker compose --env-file .env \
+  -f infrastructure/docker/compose.yaml \
+  up -d
+```
+
+Verify containers:
+
+```
+docker compose --env-file .env \
+  -f infrastructure/docker/compose.yaml \
+  ps
+```
+
+You should see these five containers:
+
+| Container                 | Port | Responsibility                    |
+| ------------------------- | ---- | --------------------------------- |
+| `agentfabric-postgres`    | 5432 | Platform metadata and persistence |
+| `agentfabric-redis`       | 6379 | Distributed coordination          |
+| `agentfabric-opa`         | 8181 | Authorization policies            |
+| `agentfabric-temporal`    | 7233 | Durable workflows                 |
+| `agentfabric-temporal-ui` | 8080 | Workflow monitoring               |
+
+Repository reference: [infrastructure/docker/compose.yaml](https://github.com/akkhil0024/AgentFabricAI/blob/main/infrastructure/docker/compose.yaml?utm_source=chatgpt.com)
+
+## **Step 8: Verify infrastructure connectivity**
+
+### **PostgreSQL**
+
+```
+docker exec agentfabric-postgres \
+  pg_isready -U agentfabric -d agentfabric
+```
+
+Expected:
+
+```
+accepting connections
+```
+
+### **Redis**
+
+```
+docker exec agentfabric-redis redis-cli ping
+```
+
+Expected:
+
+```
+PONG
+```
+
+### **OPA**
+
+```
+curl http://localhost:8181/health
+```
+
+Run Rego policy tests:
+
+```
+docker exec agentfabric-opa opa test /policies -v
+```
+
+### **Temporal**
+
+```
+nc -zv localhost 7233
+```
+
+Open the [Temporal dashboard](http://localhost:8080?utm_source=chatgpt.com).
+
+The port check establishes TCP connectivity only. A successful workflow submission later verifies that Temporal can actually accept work.
+
+# **Phase 3 — Database setup**
+
+## **Step 9: Execute Alembic migrations**
+
+Make sure the virtual environment is active.
+
+```
+source .venv/bin/activate
+
+python -m alembic heads
+python -m alembic history
+```
+
+Inspect the migration heads. Then run:
+
+```
+python -m alembic upgrade head
+```
+
+Verify the migration:
+
+```
+python -m alembic current
+python -m alembic check
+```
+
+Repository references:
+
+- [migrations/env.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/migrations/env.py?utm_source=chatgpt.com)
+- [migrations/versions/](https://github.com/akkhil0024/AgentFabricAI/tree/main/migrations/versions?utm_source=chatgpt.com)
+- [shared/database.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/shared/database.py?utm_source=chatgpt.com)
+
+## **Step 10: Verify database tables**
+
+Connect to PostgreSQL:
+
+```
+docker exec -it agentfabric-postgres \
+  psql -U agentfabric -d agentfabric
+```
+
+Inside PostgreSQL:
+
+```
+\dt
+```
+
+Check important Sprint 1 and Sprint 3 tables:
+
+```
+SELECT
+    to_regclass('public.audit_events'),
+    to_regclass('public.config_versions'),
+    to_regclass('public.workflow_approvals');
+```
+
+**Potential repository issue:** The existing documentation identifies possible gaps in the audit and configuration-versioning migration history. If these tables are missing or `alembic check` reports schema differences, resolve the migrations before attempting protected registry operations.
+
+Do not bypass migrations by manually calling `Base.metadata.create_all()`.
+
+Exit PostgreSQL:
+
+```
+\q
+```
+
+## **Step 11: Create a restricted PostgreSQL runtime user**
+
+Your Sprint 3 approval workflow uses row-level security (RLS). Running the application as the PostgreSQL superuser would undermine that protection, and the approval implementation rejects bypass-RLS roles.
+
+Connect again:
+
+```
+docker exec -it agentfabric-postgres \
+  psql -U agentfabric -d agentfabric
+```
+
+Execute:
+
+```
+CREATE ROLE agentfabric_runtime
+WITH LOGIN NOSUPERUSER NOBYPASSRLS;
+```
+
+Set its password interactively:
+
+```
+\password agentfabric_runtime
+```
+
+Grant local development permissions:
+
+```
+GRANT CONNECT ON DATABASE agentfabric
+TO agentfabric_runtime;
+
+GRANT USAGE ON SCHEMA public
+TO agentfabric_runtime;
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON ALL TABLES IN SCHEMA public
+TO agentfabric_runtime;
+
+GRANT USAGE, SELECT
+ON ALL SEQUENCES IN SCHEMA public
+TO agentfabric_runtime;
+```
+
+These are development-only grants for a disposable local database. Production deployments should have more granular service-specific permissions.
+
+Exit:
+
+```
+\q
+```
+
+Update `.env`:
+
+```
+DATABASE_URL=postgresql+psycopg://agentfabric_runtime:YOUR_RUNTIME_PASSWORD@localhost:5432/agentfabric
+```
+
+Use a URL-safe password or URL-encode special characters.
+
+The database owner should continue to perform future Alembic migrations; the restricted login is for application execution.
+
+# **Phase 4 — Start AgentFabricAI**
+
+You need three separate terminal tabs.
+
+## **Step 12: Start the control plane — Terminal 1**
+
+```
+cd ~/Desktop/agenticRepo/AgentFabricAI
+
+source .venv/bin/activate
+
+python -m uvicorn services.control_plane.main:app \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --reload
+```
+
+Open:
+
+- [Control plane Swagger UI](http://localhost:8000/docs?utm_source=chatgpt.com)
+- [Control plane health](http://localhost:8000/health?utm_source=chatgpt.com)
+
+Expected health response:
+
+```
+{
+  "status": "UP",
+  "service": "control-plane",
+  "version": "0.1.0"
+}
+```
+
+Repository reference: [services/control_plane/main.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/control_plane/main.py?utm_source=chatgpt.com)
+
+## **Step 13: Start the execution plane — Terminal 2**
+
+```
+cd ~/Desktop/agenticRepo/AgentFabricAI
+
+source .venv/bin/activate
+
+python -m uvicorn services.execution_plane.main:app \
+  --host 127.0.0.1 \
+  --port 8001 \
+  --reload
+```
+
+Open:
+
+- [Execution plane Swagger UI](http://localhost:8001/docs?utm_source=chatgpt.com)
+- [Execution plane health](http://localhost:8001/health?utm_source=chatgpt.com)
+- [Runtime limits](http://localhost:8001/runtime/limits?utm_source=chatgpt.com)
+
+Expected health response:
+
+```
+{
+  "status": "UP",
+  "service": "execution-plane",
+  "version": "0.1.0"
+}
+```
+
+Repository reference: [services/execution_plane/main.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/execution_plane/main.py?utm_source=chatgpt.com)
+
+## **Step 14: Start the Temporal worker — Terminal 3**
+
+```
+cd ~/Desktop/agenticRepo/AgentFabricAI
+
+source .venv/bin/activate
+
+python -m services.execution_plane.durable_execution.worker
+```
+
+This worker listens to the task queue:
+
+```
+agentfabric-workflows
+```
+
+Repository references:
+
+- [durable_execution/worker.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/execution_plane/durable_execution/worker.py?utm_source=chatgpt.com)
+- [durable_execution/workflows.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/execution_plane/durable_execution/workflows.py?utm_source=chatgpt.com)
+- [durable_execution/client.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/execution_plane/durable_execution/client.py?utm_source=chatgpt.com)
+
+If the worker is not running, Temporal may accept your workflow submission, but its activities will not be processed.
+
+## **Step 15: Verify all local services**
+
+**Control Plane**
+
+localhost:8000
+
+Swagger
+
+**Execution Plane**
+
+localhost:8001
+
+Swagger
+
+**Temporal Dashboard**
+
+localhost:8080
+
+Open UI
+
+**OPA Health**
+
+localhost:8181/health
+
+Open
+
+At this point, you should have a running local platform. However, you still need to configure authentication, models and agent registries to execute real AI requests.
+
+# **Phase 5 — Configure Microsoft Entra authentication**
+
+## **Step 16: Register applications in Microsoft Entra ID**
+
+The current repository uses JWT-based authentication for protected endpoints.
+
+Open the [Azure Portal](https://portal.azure.com?utm_source=chatgpt.com).
+
+Navigate to:
+
+```
+Microsoft Entra ID
+  → App registrations
+  → New registration
+```
+
+Register two applications:
+
+| Application                 | Purpose                                                |
+| --------------------------- | ------------------------------------------------------ |
+| `AgentFabricAI-API`         | Resource API that exposes delegated permissions        |
+| `AgentFabricAI-LocalClient` | Authorized application that obtains user access tokens |
+
+In the API application, configure the following delegated scopes under **Expose an API**:
+
+- `AgentFabric.Execute`
+- `AgentFabric.Approve`
+- `AgentFabric.Admin`
+
+Configure the API to issue version 2.0 access tokens. Add the necessary delegated API permissions to the local client and obtain the appropriate consent.
+
+Add these values to `.env`:
+
+```
+ENTRA_TENANT_ID=YOUR_DIRECTORY_TENANT_ID
+
+ENTRA_CLIENT_ID=YOUR_API_APPLICATION_CLIENT_ID
+
+ENTRA_ALLOWED_CLIENT_ID=YOUR_LOCAL_CLIENT_APPLICATION_ID
+
+SECURITY_MEMBERSHIPS_FILE=configs/security-memberships.local.yaml
+```
+
+Repository reference: [shared/security/authentication.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/shared/security/authentication.py?utm_source=chatgpt.com)
+
+## **Step 17: Configure user-to-tenant membership**
+
+Copy the sample file:
+
+```
+cp -n configs/security-memberships.example.yaml \
+  configs/security-memberships.local.yaml
+```
+
+Edit:
+
+```
+memberships:
+  YOUR_ADMIN_USER_OBJECT_ID:
+    tenant_id: demo-tenant
+    scopes:
+      - AgentFabric.Admin
+    agents: []
+
+  YOUR_EXECUTION_USER_OBJECT_ID:
+    tenant_id: demo-tenant
+    scopes:
+      - AgentFabric.Execute
+    agents:
+      - supervisor
+      - analytics-agent
+      - knowledge-agent
+      - compliance-agent
+
+  YOUR_APPROVER_USER_OBJECT_ID:
+    tenant_id: demo-tenant
+    scopes:
+      - AgentFabric.Approve
+    agents: []
+```
+
+Use actual Entra user object IDs, not application IDs. Separate users should be used to demonstrate separation of duties.
+
+Protect the file:
+
+```
+chmod 600 configs/security-memberships.local.yaml
+```
+
+Restart the control plane, execution plane and Temporal worker after updating configuration.
+
+Obtain delegated access tokens using your authorized Entra client, for example through an interactive MSAL authentication flow. The tokens must contain the intended scopes and target the AgentFabric API audience.
+
+Do not use an ID token in place of an access token.
+
+Further instructions: [Sprint 3 security setup](https://github.com/akkhil0024/AgentFabricAI/blob/main/docs/security/sprint3.md?utm_source=chatgpt.com).
+
+# **Phase 6 — Configure the model provider**
+
+## **Step 18: Choose your LLM provider**
+
+You only need one provider for the initial demonstration.
+
+## **Azure OpenAI**
+
+Azure-oriented deployment
+
+- Requires Azure model deployment
+- Azure endpoint
+- API key
+- Deployment name
+
+## **OpenRouter**
+
+Simpler local demo
+
+- Requires API key
+- Supported model identifier
+- No Azure model deployment required
+
+### **Option A: Azure OpenAI**
+
+Update `.env`:
+
+```
+AZURE_OPENAI_ENDPOINT=https://YOUR_RESOURCE.openai.azure.com
+AZURE_OPENAI_API_KEY=YOUR_API_KEY
+AZURE_OPENAI_API_VERSION=2024-10-21
+```
+
+### **Option B: OpenRouter**
+
+Create an API key at [OpenRouter](https://openrouter.ai/keys?utm_source=chatgpt.com).
+
+Update `.env`:
+
+```
+OPENROUTER_API_KEY=YOUR_API_KEY
+```
+
+Real model requests may incur usage charges.
+
+Restart the application processes after saving the environment file.
+
+Repository reference: [model_gateway/providers.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/execution_plane/model_gateway/providers.py?utm_source=chatgpt.com)
+
+# **Phase 7 — Bootstrap the control plane**
+
+The required sequence for registration is:
+
+**1**
+
+**Register tenant**
+
+**2**
+
+**Register model**
+
+**3**
+
+**Approve model**
+
+**4**
+
+**Register supervisor and specialists**
+
+**5**
+
+**Create agent-specific policies**
+
+**6**
+
+**Submit execution request**
+
+## **Step 19: Set an admin access token**
+
+Open a fourth terminal, activate the virtual environment and enter your authorized admin access token without storing it in shell history.
+
+```
+echo "Paste admin access token:"
+read -rs ADMIN_TOKEN
+echo
+export ADMIN_TOKEN
+```
+
+The token must include `AgentFabric.Admin`, and the user must have a matching membership entry.
+
+## **Step 20: Register a tenant**
+
+Endpoint:
+
+```
+POST http://localhost:8000/control/tenants
+```
+
+Execute:
+
+```
+curl -X POST http://localhost:8000/control/tenants \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "tenant_id": "demo-tenant",
+    "name": "Demo Enterprise Tenant",
+    "enabled": true,
+    "max_concurrent_runs": 5,
+    "daily_token_limit": 10000,
+    "daily_budget_cents": 100,
+    "max_agent_steps": 5,
+    "max_tool_calls": 3,
+    "max_context_tokens": 4096,
+    "require_human_approval": true
+  }'
+```
+
+Expected HTTP status: `201 Created`.
+
+The budget values register governance constraints; they are not a guaranteed spending cap on the current `main` branch.
+
+## **Step 21: Register a model**
+
+Endpoint:
+
+```
+POST http://localhost:8000/control/models
+```
+
+Example Azure OpenAI registration:
+
+```
+{
+  "model_id": "azure-gpt-4o-mini",
+  "provider": "azure_openai",
+  "model_name": "gpt-4o-mini",
+  "deployment_name": "YOUR_DEPLOYMENT_NAME",
+  "endpoint": "https://YOUR_RESOURCE.openai.azure.com",
+  "credential_ref": "env://AZURE_OPENAI_API_KEY",
+  "max_context_tokens": 8192,
+  "max_output_tokens": 2048,
+  "supports_tool_calling": true,
+  "enabled": true
+}
+```
+
+Alternatively, for OpenRouter:
+
+```
+{
+  "model_id": "openrouter-demo",
+  "provider": "openrouter",
+  "model_name": "YOUR_SUPPORTED_MODEL_ID",
+  "deployment_name": "demo",
+  "endpoint": "https://openrouter.ai/api/v1",
+  "credential_ref": "env://OPENROUTER_API_KEY",
+  "max_context_tokens": 8192,
+  "max_output_tokens": 2048,
+  "supports_tool_calling": false,
+  "enabled": true
+}
+```
+
+Choose limits compatible with the model you actually deployed.
+
+Save the chosen JSON locally as `model.json` and execute:
+
+```
+curl -X POST http://localhost:8000/control/models \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d @model.json
+```
+
+Approve the model:
+
+```
+curl -X PATCH \
+  http://localhost:8000/control/models/azure-gpt-4o-mini/approval \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"approved": true}'
+```
+
+Replace the model ID in the URL if you chose OpenRouter.
+
+Repository reference: [resource_registry/router.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/control_plane/resource_registry/router.py?utm_source=chatgpt.com)
+
+## **Step 22: Register supervisor and specialist agents**
+
+The current orchestration implementation expects these exact identifiers:
+
+| Agent ID           | Version | Responsibility        |
+| ------------------ | ------- | --------------------- |
+| `supervisor`       | `1.0.0` | Intent classification |
+| `analytics-agent`  | `1.0.0` | Analytics requests    |
+| `knowledge-agent`  | `1.0.0` | Knowledge requests    |
+| `compliance-agent` | `1.0.0` | Compliance requests   |
+
+Endpoint:
+
+```
+POST http://localhost:8000/agents
+```
+
+Example supervisor registration:
+
+```
+{
+  "agent_id": "supervisor",
+  "version": "1.0.0",
+  "name": "Supervisor Agent",
+  "description": "Routes requests to specialist agents",
+  "capabilities": ["intent_classification", "routing"],
+  "allowed_tools": [],
+  "system_prompt": "Classify the user request. Return only JSON with target_agent and reason. The allowed target_agent values are analytics, knowledge, compliance and clarification.",
+  "model_name": "azure-gpt-4o-mini"
+}
+```
+
+The agent's `model_name` field must contain the registered **model ID**, not necessarily the provider's model name.
+
+### **Register all four agents automatically**
+
+From your terminal with `ADMIN_TOKEN` available:
+
+```
+export MODEL_ID=azure-gpt-4o-mini
+```
+
+For OpenRouter, set it to `openrouter-demo` instead.
+
+Execute this bootstrap script directly from the terminal:
+
+```
+python - <<'PY'
+import os
+import httpx
+
+headers = {
+    "Authorization": f"Bearer {os.environ['ADMIN_TOKEN']}"
+}
+
+model_id = os.environ["MODEL_ID"]
+
+agents = {
+    "supervisor": (
+        "Classify user intent. Return only JSON containing "
+        "target_agent and reason. Allowed target_agent values: "
+        "analytics, knowledge, compliance, clarification."
+    ),
+    "analytics-agent": (
+        "Provide analytical guidance using supplied facts. "
+        "Do not invent metrics or claim database access."
+    ),
+    "knowledge-agent": (
+        "Answer knowledge questions accurately. "
+        "Clearly identify uncertainty."
+    ),
+    "compliance-agent": (
+        "Provide general governance and compliance guidance. "
+        "Identify assumptions and limitations."
+    )
+}
+
+with httpx.Client(
+    base_url="http://localhost:8000",
+    headers=headers,
+    timeout=30
+) as client:
+
+    for agent_id, prompt in agents.items():
+
+        payload = {
+            "agent_id": agent_id,
+            "version": "1.0.0",
+            "name": agent_id,
+            "description": f"Demo {agent_id}",
+            "capabilities": ["text_generation"],
+            "allowed_tools": [],
+            "system_prompt": prompt,
+            "model_name": model_id
+        }
+
+        response = client.post("/agents", json=payload)
+
+        print(agent_id, response.status_code, response.text)
+PY
+```
+
+Expected status for each new registration: `201`.
+
+A `409` response indicates that the same agent version may already exist. Verify the existing configuration before continuing.
+
+## **Step 23: Create policies for all four agents**
+
+A registered agent cannot invoke a model unless a valid tenant-specific policy permits it.
+
+Endpoint:
+
+```
+POST http://localhost:8000/control/policies
+```
+
+Use the following script:
+
+```
+python - <<'PY'
+import os
+import httpx
+
+headers = {
+    "Authorization": f"Bearer {os.environ['ADMIN_TOKEN']}"
+}
+
+agents = [
+    "supervisor",
+    "analytics-agent",
+    "knowledge-agent",
+    "compliance-agent"
+]
+
+with httpx.Client(
+    base_url="http://localhost:8000",
+    headers=headers,
+    timeout=30
+) as client:
+
+    for agent_id in agents:
+
+        policy = {
+            "policy_id": f"demo-{agent_id}",
+            "tenant_id": "demo-tenant",
+            "agent_id": agent_id,
+            "agent_version": "1.0.0",
+            "allowed_tools": [],
+            "allowed_models": [os.environ["MODEL_ID"]],
+            "approval_required_tools": [],
+            "limits": {
+                "max_agent_steps": 5,
+                "max_tool_calls": 3,
+                "max_context_tokens": 4096,
+                "max_output_tokens": 1024
+            },
+            "enabled": True
+        }
+
+        response = client.post(
+            "/control/policies",
+            json=policy
+        )
+
+        print(agent_id, response.status_code, response.text)
+PY
+```
+
+Repository reference: [policy_registry/service.py](https://github.com/akkhil0024/AgentFabricAI/blob/main/services/control_plane/policy_registry/service.py?utm_source=chatgpt.com)
+
+# **Phase 8 — Execute your first agent workflow**
+
+## **Step 24: Configure the execution user's token**
+
+Use a separate authorized execution user with the `AgentFabric.Execute` scope.
+
+```
+echo "Paste execution access token:"
+read -rs EXECUTION_TOKEN
+echo
+export EXECUTION_TOKEN
+```
+
+## **Step 25: Execute a synchronous agent request**
+
+```
+curl -X POST \
+  http://localhost:8001/runtime/agents/run \
+  -H "Authorization: Bearer $EXECUTION_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "A marketing campaign received 10000 impressions and 500 clicks. Calculate its click-through rate."
+  }'
+```
+
+An illustrative successful response:
+
+```
+{
+  "request_id": "generated-request-id",
+  "delegated_agent": "analytics-agent",
+  "status": "completed",
+  "response": "The click-through rate is 5%.",
+  "execution_steps": 2
+}
+```
+
+This is an example, not a captured result. Actual model wording and routing can vary.
+
+### **What happens internally?**
+
+**API receives request**
+
+orchestration/router.py
+
+**Authenticate user**
+
+shared/security/authentication.py
+
+**Validate and sanitize input**
+
+shared/security/guards.py
+
+**Classify intent**
+
+orchestration/supervisor.py
+
+**Delegate to analytics agent**
+
+orchestration/workflow\.py
+
+**Validate agent and resource policy**
+
+shared/security/enforcement.py
+
+**Invoke LLM**
+
+model_gateway/service.py
+
+**Return sanitized response**
+
+orchestration/router.py
+
+## **Step 26: Execute an asynchronous workflow**
+
+Submit a workflow:
+
+```
+curl -X POST \
+  http://localhost:8001/runtime/workflows \
+  -H "Authorization: Bearer $EXECUTION_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "message": "Explain how campaign performance can be governed using least-privilege access."
+  }'
+```
+
+Expected HTTP status:
+
+```
+202 Accepted
+```
+
+Illustrative response:
+
+```
+{
+  "workflow_id": "generated-workflow-uuid",
+  "status": "SUBMITTED",
+  "status_url": "/runtime/workflows/generated-workflow-uuid"
+}
+```
+
+Copy the returned workflow ID and retrieve its status:
+
+```
+curl \
+  http://localhost:8001/runtime/workflows/YOUR_WORKFLOW_ID \
+  -H "Authorization: Bearer $EXECUTION_TOKEN"
+```
+
+The workflow progresses through running and terminal states.
+
+## **Step 27: Monitor the Temporal dashboard**
+
+[Run your first Temporal application with the Ruby SDK | Learn Temporal](https://images.openai.com/static-rsc-4/ueXP2rxlRBKkMk8j62As3vSV4CER5qLpGJbyrUZnllVlVR5PFG9kParPjZWptLMMSBsIXfoO5s1_wmtLhFdJeZhMZd-zmngJAUPLxvFXZdc4uhbU59Mb1Pm6EqJnOnMyFHKOnJKHyZCyLSJD4oVLrmdcxOtL2dTeSEhszkdWmMY?purpose=inline)
+
+[learn.temporal.io](https://learn.temporal.io/getting_started/ruby/first_program_in_ruby/?utm_source=chatgpt.com)
+
+Illustrative Temporal workflow monitoring interface.
+
+Open [http://localhost:8080](http://localhost:8080?utm_source=chatgpt.com).
+
+You should be able to inspect:
+
+- Workflow execution status
+- Workflow event history
+- Scheduled and completed activities
+- Execution failures
+- Retry attempts
+- Task queue information
+
+The internal Temporal workflow identifier is scoped to the authenticated tenant and user, so it is not necessarily identical to the public UUID returned by the API.
+
+# **Phase 9 — Validate security and functionality**
+
+## **Step 28: Run automated tests**
+
+Open a new terminal:
+
+```
+cd ~/Desktop/agenticRepo/AgentFabricAI
+
+source .venv/bin/activate
+
+python -m pytest tests/ -v
+```
+
+Run targeted tests individually:
+
+```
+python -m pytest tests/test_platform.py -v
+```
+
+```
+python -m pytest tests/integration/ -v
+```
+
+```
+python -m unittest discover -s tests/security -v
+```
+
+```
+python -m pytest tests/sprint4/ -v
+```
+
+Run any tests that modify database state against disposable local test infrastructure.
+
+Some live security tests are intentionally skipped unless disposable seeded services and authorized test tokens are configured.
+
+## **Step 29: Validate the default-deny security mechanism**
+
+Send a request without authentication:
+
+```
+curl -i -X POST \
+  http://localhost:8001/runtime/workflows \
+  -H "Content-Type: application/json" \
+  -d '{"message":"Test workflow"}'
+```
+
+Expected:
+
+```
+401 Unauthorized
+```
+
+Also verify the raw model gateway is not directly accessible for bypassing the governed orchestration path:
+
+```
+POST /runtime/models/generate
+```
+
+This endpoint is intentionally disabled in the current security implementation.
+
+## **Step 30: Test Temporal recovery**
+
+To demonstrate durable execution:
+
+1. Submit an asynchronous workflow using synthetic data.
+2. Stop the Temporal worker while an activity is in progress.
+3. Leave PostgreSQL and Temporal running.
+4. Restart the worker.
+5. Retrieve the original workflow status.
+6. Inspect the workflow activity history in Temporal UI.
+
+This demonstrates the recovery capability that distinguishes Temporal-based durable execution from ordinary background tasks.
+
+An interrupted activity can be retried, including potentially billable LLM calls. Do not interpret this as exactly-once external execution.
+
+# **Phase 10 — Troubleshooting**
+
+| Error                                     | Likely cause                                              | Resolution                                                                 |
+| ----------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `ModuleNotFoundError: litellm`            | Incorrect interpreter or dependency missing               | Activate `.venv` and run `python -m pip install litellm`                   |
+| Pylance cannot resolve imports            | VS Code uses a different interpreter                      | Select `.venv/bin/python`                                                  |
+| `No module named services`                | Started Python outside repository root                    | Run commands from `AgentFabricAI` root                                     |
+| `DATABASE_URL is not configured`          | Missing or empty `.env` configuration                     | Configure the SQLAlchemy connection URL                                    |
+| PostgreSQL password authentication failed | Password mismatch or previously initialized Docker volume | Use the actual existing database password                                  |
+| `Address already in use`                  | Port conflict                                             | Stop the conflicting process or change the port and relevant configuration |
+| `401 Unauthorized`                        | Missing, incorrect or expired access token                | Obtain a valid delegated access token                                      |
+| `403 Membership unavailable`              | User object ID not in membership YAML                     | Correct the user's explicit membership                                     |
+| `403 No enabled policy`                   | Agent policy missing                                      | Register the tenant-agent-model policy                                     |
+| `403 Model unavailable`                   | Model not approved or disabled                            | Approve and enable the model                                               |
+| `403 Agent unavailable`                   | Missing agent or incorrect version                        | Register the exact required agent ID and version                           |
+| `503 Identity provider not configured`    | Entra settings missing                                    | Configure all three Entra identifiers                                      |
+| `503 Data protection unavailable`         | Presidio or NLP model unavailable                         | Verify `en_core_web_lg` installation                                       |
+| `503 Workflow service unavailable`        | Temporal unavailable                                      | Inspect Temporal container logs                                            |
+| Workflow does not progress                | Temporal worker not running                               | Start the durable execution worker                                         |
+| `502 Model provider invocation failed`    | Provider key, deployment or configuration issue           | Verify provider configuration and permissions                              |
+| `relation audit_events does not exist`    | Missing database migration                                | Review and repair the Alembic migration chain                              |
+| `ENOSPC`                                  | Insufficient disk space                                   | Review macOS storage and Docker disk usage                                 |
+
+To resolve VS Code interpreter problems:
+
+```
+Cmd + Shift + P
+→ Python: Select Interpreter
+→ AgentFabricAI/.venv/bin/python
+```
+
+To inspect Docker logs:
+
+```
+docker compose --env-file .env \
+  -f infrastructure/docker/compose.yaml \
+  logs --tail=100
+```
+
+# **Phase 11 — Daily startup and shutdown**
+
+After completing the one-time setup, these are the commands you will normally need every day.
+
+| Terminal        | Command                                                                      |
+| --------------- | ---------------------------------------------------------------------------- |
+| Infrastructure  | `docker compose --env-file .env -f infrastructure/docker/compose.yaml up -d` |
+| Control plane   | `python -m uvicorn services.control_plane.main:app --port 8000 --reload`     |
+| Execution plane | `python -m uvicorn services.execution_plane.main:app --port 8001 --reload`   |
+| Temporal worker | `python -m services.execution_plane.durable_execution.worker`                |
+| Tests           | `python -m pytest tests/ -v`                                                 |
+
+Activate `.venv` in every Python terminal.
+
+To stop the platform, press `Ctrl+C` in the application and worker terminals, then run:
+
+```
+docker compose --env-file .env \
+  -f infrastructure/docker/compose.yaml \
+  down
+```
+
+This preserves the PostgreSQL and Redis named volumes.
+
+Avoid adding `-v` unless you intentionally want to delete the persisted local database and Redis data.
+
+# **Final local setup checklist**
+
+## **Local setup progress**
+
+## **0%**
+
+0 of 22 steps completed
+
+Repository updated to main
+
+Python virtual environment created
+
+Python dependencies installed
+
+Presidio and spaCy initialized
+
+.env configured securely
+
+All five Docker containers running
+
+Alembic migrations applied
+
+Database schema verified
+
+Restricted PostgreSQL runtime user configured
+
+Control plane running
+
+Execution plane running
+
+Temporal worker running
+
+Microsoft Entra applications configured
+
+User memberships configured
+
+LLM model configured and approved
+
+Tenant registered
+
+Supervisor and three specialists registered
+
+Agent policies registered
+
+Synchronous execution successful
+
+Asynchronous execution successful
+
+Temporal recovery verified
+
+Automated tests executed
+
+Reset checklist
+
+## **Estimated setup time**
+
+| Activity                              | Time                          |
+| ------------------------------------- | ----------------------------- |
+| Python and repository setup           | 10–20 minutes                 |
+| Docker infrastructure                 | 10–15 minutes                 |
+| Database migrations and verification  | 10–20 minutes                 |
+| Entra configuration                   | 20–45 minutes                 |
+| LLM provider configuration            | 10–15 minutes                 |
+| Tenant, agent and policy registration | 15–20 minutes                 |
+| Testing and troubleshooting           | 20–40 minutes                 |
+| **Total**                             | **Approximately 1.5–3 hours** |
+
+**My recommendation:** First get both FastAPI services and Temporal running successfully. Then configure OpenRouter or Azure OpenAI and demonstrate one governed supervisor-to-specialist execution. After that, integrate and test the remaining Sprint 4 resilience feature branches.
+
+**Verification limitation:** I inspected the actual repository files and corrected outdated README instructions, but I have not executed these commands on your Mac. Dependency resolution, migration completeness, live Entra authentication and external model invocation still require local verification. No repository changes have been made.
