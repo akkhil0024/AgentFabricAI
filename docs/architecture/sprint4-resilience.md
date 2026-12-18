@@ -15,3 +15,6 @@ Apply the reviewed migration with the migration owner; grant restricted runtime 
 
 ## AG-39
 The unique composite key and row lock serialize concurrent requests. Existing approval authorization runs first; synthetic preview uses execute_once and commits in the same transaction. Repeat approvals remain rejected by the approval API. For real MCP/REST effects, downstream idempotency and UNKNOWN reconciliation are required; do not wrap arbitrary network effects in execute_once. Run concurrent DB integration tests before release.
+
+## AG-41
+Temporal controls bounded retries (3 attempts, 1s exponential backoff capped at 8s, activity 60s / total 180s and workflow 300s). LiteLLM retries remain disabled. Authorization, data guard and validation failures are not retried. Timeouts cannot guarantee that remote inference stopped; provider charges may still occur.

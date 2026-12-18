@@ -10,7 +10,8 @@ class AgentWorkflow:
             "agentfabric_classify", request,
             start_to_close_timeout=timedelta(seconds=60),
             schedule_to_close_timeout=timedelta(seconds=180),
-            retry_policy=RetryPolicy(maximum_attempts=2))
+            retry_policy=RetryPolicy(initial_interval=timedelta(seconds=1), backoff_coefficient=2,
+                                     maximum_interval=timedelta(seconds=8), maximum_attempts=3))
         if routing["target_agent"] == "clarification":
             return {"request_id": request["workflow_id"], "status": "clarification",
                     "response": "Please clarify your request.", "execution_steps": 1}
@@ -18,4 +19,5 @@ class AgentWorkflow:
             "agentfabric_specialist", {**request, "routing": routing},
             start_to_close_timeout=timedelta(seconds=60),
             schedule_to_close_timeout=timedelta(seconds=180),
-            retry_policy=RetryPolicy(maximum_attempts=2))
+            retry_policy=RetryPolicy(initial_interval=timedelta(seconds=1), backoff_coefficient=2,
+                                     maximum_interval=timedelta(seconds=8), maximum_attempts=3))

@@ -5,6 +5,7 @@ from shared.security.guards import sanitize
 from shared.security.audit import audit
 
 import litellm
+from services.execution_plane.resilience.retry import transient_status
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -199,12 +200,11 @@ class ModelGatewayService:
 
             usage = getattr(response, "usage", None)
 
-        except Exception:
-
-            raise HTTPException(
-                502,
-                "Model provider invocation failed"
-            ) from None
+        except Exception as exc:
+            retryable = transient_status(getattr(exc, "status_code", None)) or isinstance(
+                exc, (litellm.Timeout, litellm.APIConnectionError))
+            raise HTTPException(502 if retryable else 424,
+                "Transient model provider failure" if retryable else "Model provider invocation failed") from None
 
         content = sanitize(content)
         audit("MODEL_INVOKED", resource_id=model.model_id, decision="ALLOW")

@@ -7,6 +7,7 @@ from shared.security.identity import Principal, ExecutionIdentity, execution_con
 from services.execution_plane.orchestration.supervisor import classify_request
 from services.execution_plane.orchestration.plan_validator import validate_plan
 from shared.config import get_settings
+from services.execution_plane.resilience.retry import activity_retryable
 from services.execution_plane.orchestration.workflow import SPECIALISTS
 from services.execution_plane.orchestration.gateway_adapter import invoke_agent
 
@@ -45,7 +46,7 @@ async def execute(fn, request):
         return await asyncio.to_thread(fn, request)
     except HTTPException as exc:
         raise ApplicationError("Activity rejected or unavailable", type="ActivityRejected",
-                               non_retryable=exc.status_code not in (429, 502, 503, 504)) from None
+                               non_retryable=not activity_retryable(exc.status_code, exc.detail)) from None
 
 @activity.defn(name="agentfabric_classify")
 async def classify_activity(request: dict) -> dict:
