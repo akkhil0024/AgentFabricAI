@@ -30,6 +30,7 @@ from services.control_plane.audit_registry import (
 
 from services.control_plane.models import config_version
 from services.execution_plane.approvals import models as approval_models
+from services.execution_plane.ledger import models as ledger_models
 
 
 config = context.config

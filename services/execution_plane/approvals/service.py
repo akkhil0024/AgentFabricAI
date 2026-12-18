@@ -18,6 +18,7 @@ from services.control_plane.policy_registry.models import AgentPolicy
 from services.control_plane.resource_registry.models import Tool
 from services.control_plane.tenant_registry.models import Tenant
 from .models import Approval
+from services.execution_plane.ledger.service import record_intent, record_outcome
 
 TOOL_ID = "approval-preview"
 AGENT = "analytics-agent"
@@ -79,6 +80,7 @@ def submit(principal: Principal):
                        arguments=args, arguments_hash=digest(args), identity=data,
                        expires_at=datetime.fromtimestamp(principal.expires_at, timezone.utc))
         db.add(row)
+        record_intent(db, principal.tenant_id, workflow_id, workflow_id, TOOL_ID, args)
         audit("APPROVAL_REQUESTED", tenant_id=principal.tenant_id,
               user_id=principal.user_id, workflow_id=workflow_id, resource_id=TOOL_ID)
         return view(row)
@@ -131,6 +133,8 @@ def decide(principal, workflow_id, approved):
                 row.approved_by = principal.user_id
             except HTTPException:
                 row.state = "FAILED"
+        operation = record_intent(db, principal.tenant_id, workflow_id, workflow_id, TOOL_ID, row.arguments)
+        record_outcome(operation, "SUCCEEDED" if row.state == "COMPLETED" else "FAILED", row.result)
         audit("APPROVAL_RESOLVED", tenant_id=principal.tenant_id,
               user_id=principal.user_id, workflow_id=workflow_id,
               resource_id=TOOL_ID, decision=row.state)

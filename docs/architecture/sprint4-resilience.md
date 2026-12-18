@@ -9,3 +9,6 @@ Temporal history contains sanitized requests, results and bounded grant metadata
 
 ## AG-38
 Validate the existing supervisor-to-specialist plan prior to delegation. The reusable validator rejects unknown dependencies, cycles, duplicate IDs, unknown agents and oversized plans. Existing model/agent registry and OPA still authorize each actual call. Arbitrary user-supplied graph execution is not exposed.
+
+## AG-40
+Apply the reviewed migration with the migration owner; grant restricted runtime role SELECT/INSERT/UPDATE on execution_operations. The approval demo records intent with submission and outcome with approval resolution. RLS uses the Sprint 3 tenant transaction context. No raw arguments stored in ledger. Legacy approval records are created on resolution if necessary; external tools remain unsupported.
