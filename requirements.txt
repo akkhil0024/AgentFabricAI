@@ -16,3 +16,5 @@ agent-framework --pre
 
 
 PyJWT[crypto]
+pytest-asyncio
+fakeredis
