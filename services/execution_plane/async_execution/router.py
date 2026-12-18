@@ -4,6 +4,8 @@ from fastapi import APIRouter, HTTPException, Depends, Response
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.client import WorkflowExecutionStatus
 from shared.config import get_settings
+from services.execution_plane.admission_control.service import acquire, release
+from redis.exceptions import RedisError
 from shared.security.authentication import authenticate
 from shared.security.identity import Principal
 from shared.security.guards import validate_input, sanitize
@@ -19,6 +21,7 @@ async def submit_workflow(request: WorkflowRequest, response: Response,
     principal.require("AgentFabric.Execute")
     message = sanitize(validate_input(request.message))
     workflow_id = str(uuid4())
+    await acquire(principal.tenant_id, workflow_id)
     try:
         client = await connect()
         await client.start_workflow("AgentWorkflow",
@@ -46,6 +49,11 @@ async def get_workflow_status(workflow_id: UUID, principal: Principal = Depends(
                             "Workflow unavailable") from None
     status = (WorkflowStatus.COMPLETED if state == WorkflowExecutionStatus.COMPLETED else
               WorkflowStatus.RUNNING if state == WorkflowExecutionStatus.RUNNING else WorkflowStatus.FAILED)
+    if status != WorkflowStatus.RUNNING:
+        try:
+            await release(principal.tenant_id, str(workflow_id))
+        except RedisError:
+            pass  # lease expires even if release fails
     return WorkflowRecord(workflow_id=str(workflow_id), tenant_id=principal.tenant_id,
         owner_id=principal.user_id, status=status, created_at=description.start_time,
         updated_at=description.close_time or description.start_time, result=result,

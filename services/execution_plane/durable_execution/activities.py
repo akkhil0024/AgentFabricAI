@@ -55,3 +55,8 @@ async def classify_activity(request: dict) -> dict:
 @activity.defn(name="agentfabric_specialist")
 async def specialist_activity(request: dict) -> dict:
     return await execute(specialist, request)
+
+@activity.defn(name="agentfabric_release")
+async def release_activity(request: dict) -> None:
+    from services.execution_plane.admission_control.service import release
+    await release(request["grant"]["tenant_id"], request["workflow_id"])

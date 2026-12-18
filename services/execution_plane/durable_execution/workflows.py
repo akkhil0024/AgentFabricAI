@@ -6,6 +6,18 @@ from temporalio.common import RetryPolicy
 class AgentWorkflow:
     @workflow.run
     async def run(self, request: dict) -> dict:
+        try:
+            return await self.execute(request)
+        finally:
+            try:
+                await workflow.execute_activity("agentfabric_release", request,
+                    start_to_close_timeout=timedelta(seconds=5),
+                    schedule_to_close_timeout=timedelta(seconds=10),
+                    retry_policy=RetryPolicy(maximum_attempts=1))
+            except Exception:
+                pass  # bounded admission lease is fallback
+
+    async def execute(self, request: dict) -> dict:
         routing = await workflow.execute_activity(
             "agentfabric_classify", request,
             start_to_close_timeout=timedelta(seconds=60),

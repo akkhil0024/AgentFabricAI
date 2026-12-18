@@ -27,3 +27,6 @@ Set MODEL_TOKEN_RATES_MICROUSD (JSON model ID -> [input, output] integer micro-U
 
 ## AG-44
 MAX_WORKFLOW_TOKENS and MAX_WORKFLOW_SECONDS configure conservative workflow-wide reservations and deadline. Model gateway checks effective policy/tenant/platform step limits at each model call; the supervisor flow is a bounded two-step plan. Workflow token reservations are intentionally not refunded across model calls. No general autonomous loop or arbitrary tool graph exists yet; synthetic approval is the sole tool operation. Sync timeout cannot terminate an already-running blocking provider thread; use durable endpoint for recovery.
+
+## AG-45
+Atomic Redis ZSET leases enforce tenant and global admission caps, using server time. Both agent execution routes acquire before work; durable terminal cleanup and status polling release leases; ambiguous submissions and failures retain a bounded lease. Workflow timeout + 120s grace guards against worker failure; leases alone cannot fence an external provider that runs past its declared timeout. Shared Temporal queue with capped worker activities is a logical bulkhead, not dedicated tenant compute or fairness scheduling. Test on disposable Redis.

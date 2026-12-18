@@ -85,6 +85,7 @@ class Settings(BaseSettings):
 
     opa_url: str = "http://localhost:8181"
 
+    max_global_concurrent_runs: int = Field(default=50, gt=0)
     max_workflow_tokens: int = Field(default=20000, gt=0, le=10**12)
     max_workflow_seconds: int = Field(default=300, gt=0, le=3600)
     model_token_rates_microusd: dict[str, tuple[int, int]] = Field(default_factory=dict)
