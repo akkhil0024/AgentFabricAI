@@ -67,6 +67,11 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    workflow_ttl_seconds: int = Field(
+    default=86400,
+    gt=0
+    )
+
     max_agent_steps: int = Field(default=10, gt=0)
     max_tool_calls: int = Field(default=5, gt=0)
     max_context_tokens: int = Field(default=8192, gt=0)

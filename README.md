@@ -210,3 +210,28 @@ FastAPI → Pydantic → Policy Service → Policy Repository → PostgreSQL
 - Human approval decisions do not yet initiate approval workflows.
 - Runtime token, cost and concurrency enforcement are pending.
 - OPA integration is planned for Sprint 3.
+
+
+## Asynchronous Workflow Execution
+
+### Capabilities
+
+- Asynchronous workflow submission.
+- Unique workflow identifiers.
+- Redis-backed workflow status.
+- Supervisor-specialist execution.
+- Workflow result retrieval.
+- Tenant-scoped workflow records.
+
+### Current limitations
+
+- Background execution runs inside the API process.
+- Process crashes can interrupt active workflows.
+- No durable execution queue or automatic retries.
+- No atomic workflow claiming or idempotency.
+- No workflow cancellation.
+- No distributed concurrency enforcement.
+- Authentication is development-only.
+- Workflow records expire after the configured TTL.
+- Sensitive results require additional storage controls.
+- Temporal-based durable execution is pending.
