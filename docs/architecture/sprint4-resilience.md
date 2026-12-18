@@ -21,3 +21,6 @@ Temporal controls bounded retries (3 attempts, 1s exponential backoff capped at 
 
 ## AG-42
 Set MODEL_FALLBACKS to a JSON mapping of primary model IDs to approved alternative IDs (default none). Each candidate runs the existing model registry, OPA and token checks. Only transient provider failures trigger fallback; other denials fail closed. Shared Redis deployment cooldown after threshold. Prototype uses timed reopening rather than a dedicated half-open probe, and no automatic cross-region data policy beyond the existing allowlist; configure only equivalent approved deployments.
+
+## AG-43
+Set MODEL_TOKEN_RATES_MICROUSD (JSON model ID -> [input, output] integer micro-USD/token, conservatively rounded up); missing prices fail closed. Atomic Lua reserves tenant daily tokens and micro-USD together, then settles known usage once. Ambiguous calls retain estimate. Provider token estimates can be wrong, and Redis loss or failover may lose usage; use persistence, no-eviction and durable billing reconciliation. Counters are UTC daily, not customer-local billing periods.

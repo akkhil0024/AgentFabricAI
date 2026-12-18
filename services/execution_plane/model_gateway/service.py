@@ -7,6 +7,7 @@ from shared.security.audit import audit
 import litellm
 from services.execution_plane.resilience.retry import transient_status, activity_retryable
 from services.execution_plane.resilience.circuit import Circuit, model_candidates
+from services.execution_plane.budget.service import Budget, estimated_cost
 from redis import Redis
 from redis.exceptions import RedisError
 
@@ -207,7 +208,23 @@ class ModelGatewayService:
             self.settings
         )
 
-        # 7. Invoke the LLM
+        # 7. Reserve upper-bound cost and tokens before egress.
+        rates = self.settings.model_token_rates_microusd.get(model.model_id)
+        if rates is None:
+            raise HTTPException(503, "Model pricing not configured")
+        try:
+            estimate = estimated_cost(input_tokens, request.max_tokens, rates)
+            with Redis.from_url(self.settings.redis_url, socket_timeout=3, socket_connect_timeout=3) as redis:
+                budget = Budget(redis, tenant.tenant_id)
+                reservation = budget.reserve(input_tokens + request.max_tokens, estimate,
+                    tenant.daily_token_limit, tenant.daily_budget_cents * 10000)
+            if not reservation:
+                raise HTTPException(429, "Tenant budget exceeded")
+        except ValueError:
+            raise HTTPException(503, "Invalid model budget configuration") from None
+        except RedisError:
+            raise HTTPException(503, "Budget state unavailable") from None
+
 
         start = perf_counter()
 
@@ -234,6 +251,17 @@ class ModelGatewayService:
             raise HTTPException(502 if retryable else 424,
                 "Transient model provider failure" if retryable else "Model provider invocation failed") from None
 
+        # Unknown usage retains the reservation. If actual usage exceeds estimate,
+        # record it (rather than hiding an overrun) and block subsequent requests.
+        actual_in = getattr(usage, "prompt_tokens", None)
+        actual_out = getattr(usage, "completion_tokens", None)
+        if type(actual_in) is int and type(actual_out) is int and min(actual_in, actual_out) >= 0:
+            try:
+                with Redis.from_url(self.settings.redis_url, socket_timeout=3, socket_connect_timeout=3) as redis:
+                    Budget(redis, tenant.tenant_id, budget.key.rsplit(":", 1)[1]).settle(
+                        reservation, actual_in + actual_out, estimated_cost(actual_in, actual_out, rates))
+            except (RedisError, ValueError):
+                audit("BUDGET_SETTLEMENT_UNAVAILABLE", resource_id=model.model_id)
         content = sanitize(content)
         audit("MODEL_INVOKED", resource_id=model.model_id, decision="ALLOW")
 

@@ -85,6 +85,7 @@ class Settings(BaseSettings):
 
     opa_url: str = "http://localhost:8181"
 
+    model_token_rates_microusd: dict[str, tuple[int, int]] = Field(default_factory=dict)
     model_fallbacks: dict[str, list[str]] = Field(default_factory=dict)
     circuit_failure_threshold: int = Field(default=5, gt=0)
     circuit_cooldown_seconds: int = Field(default=30, gt=0)
