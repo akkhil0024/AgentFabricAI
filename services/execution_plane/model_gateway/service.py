@@ -5,7 +5,10 @@ from shared.security.guards import sanitize
 from shared.security.audit import audit
 
 import litellm
-from services.execution_plane.resilience.retry import transient_status
+from services.execution_plane.resilience.retry import transient_status, activity_retryable
+from services.execution_plane.resilience.circuit import Circuit, model_candidates
+from redis import Redis
+from redis.exceptions import RedisError
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -54,7 +57,32 @@ class ModelGatewayService:
             db, ModelDeployment
         )
 
-    def generate(
+    def generate(self, request: ModelRequest) -> ModelResponse:
+        # Every candidate uses the full original registry/OPA/limit checks.
+        require_identity(request.tenant_id, request.agent_id, request.agent_version)
+        try:
+            with Redis.from_url(self.settings.redis_url, socket_timeout=3, socket_connect_timeout=3) as redis:
+                for candidate in model_candidates(request.model_id, self.settings.model_fallbacks):
+                    circuit = Circuit(redis, candidate, self.settings.circuit_failure_threshold,
+                                      self.settings.circuit_cooldown_seconds)
+                    if not circuit.available():
+                        continue
+                    try:
+                        result = self._generate(request.model_copy(update={"model_id": candidate}))
+                    except HTTPException as exc:
+                        if not activity_retryable(exc.status_code, exc.detail):
+                            raise
+                        circuit.failed()
+                        continue
+                    circuit.succeeded()
+                    if candidate != request.model_id:
+                        audit("MODEL_FALLBACK", resource_id=candidate, decision="ALLOW")
+                    return result
+        except RedisError:
+            raise HTTPException(503, "Circuit state unavailable") from None
+        raise HTTPException(502, "Transient model provider failure")
+
+    def _generate(
         self,
         request: ModelRequest
     ) -> ModelResponse:

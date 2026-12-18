@@ -85,6 +85,10 @@ class Settings(BaseSettings):
 
     opa_url: str = "http://localhost:8181"
 
+    model_fallbacks: dict[str, list[str]] = Field(default_factory=dict)
+    circuit_failure_threshold: int = Field(default=5, gt=0)
+    circuit_cooldown_seconds: int = Field(default=30, gt=0)
+
     temporal_address: str = "localhost:7233"
 
     temporal_namespace: str = "default"

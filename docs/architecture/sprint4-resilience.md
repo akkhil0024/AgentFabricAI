@@ -18,3 +18,6 @@ The unique composite key and row lock serialize concurrent requests. Existing ap
 
 ## AG-41
 Temporal controls bounded retries (3 attempts, 1s exponential backoff capped at 8s, activity 60s / total 180s and workflow 300s). LiteLLM retries remain disabled. Authorization, data guard and validation failures are not retried. Timeouts cannot guarantee that remote inference stopped; provider charges may still occur.
+
+## AG-42
+Set MODEL_FALLBACKS to a JSON mapping of primary model IDs to approved alternative IDs (default none). Each candidate runs the existing model registry, OPA and token checks. Only transient provider failures trigger fallback; other denials fail closed. Shared Redis deployment cooldown after threshold. Prototype uses timed reopening rather than a dedicated half-open probe, and no automatic cross-region data policy beyond the existing allowlist; configure only equivalent approved deployments.
