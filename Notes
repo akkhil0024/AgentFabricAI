@@ -1,0 +1,295 @@
+AgentFabricAI — Architecture Concept-to-Code Implementation Matrix
+This matrix maps the architecture, governance, resilience and deployment concepts of your AgentFabricAI repository to their actual implementation files.
+
+You can also use it as a Principal Agentic AI Architect interview reference, where you explain a concept, demonstrate its implementation and discuss its limitations.
+1. Repository implementation status
+Core implementationSprint 1–3
+On main branch
+
+Resilience engineeringSprint 4
+Partially on main
+
+Public deploymentDeployment readiness
+Pending
+
+
+Status definitions:
+- Implemented
+   Implementation exists on main.
+- Branch
+   Implementation exists on the cumulative Sprint 4 feature branch.
+- Partial
+   Some functionality exists, but additional implementation or validation is required.
+- Pending
+   No complete implementation identified.
+Sprint 4 functionality beyond durable workflows is available in the feature/AG-46-transactional-outbox branch. It should not be represented as fully integrated into main yet.
+2. Deployment-readiness matrix
+This directly addresses your latest work item covering containerization, health endpoints, dependency inventory, queue strategy and deployment cost.
+Concept	Repository file reference	How it is implemented	Status
+Infrastructure dependency inventory	compose.yaml	Defines PostgreSQL, Redis, OPA, Temporal and Temporal UI services.	Implemented
+Python dependency management	requirements.txt	Declares Python dependencies. Reproducible, fully pinned dependency locking is pending.	Partial
+Non-root application containers	Proposed: Dockerfile	Create an unprivileged Linux user and run FastAPI and worker processes under that identity.	Pending
+Docker build security	Proposed: .dockerignore	Exclude credentials, .env, .git, development files and unnecessary build inputs.	Pending
+Control plane health	control_plane/main.py	Exposes /health to indicate process availability.	Implemented
+Execution plane health	execution_plane/main.py	Exposes a process-level health endpoint.	Implemented
+Dependency readiness	Proposed: shared/health.py	Check critical dependencies such as PostgreSQL, Redis, Temporal and OPA before accepting traffic.	Pending
+PostgreSQL initialization	init.sql	Initializes databases required by Temporal and its visibility functionality.	Implemented
+Redis persistence	compose.yaml	Redis is configured with append-only persistence in the local environment.	Implemented
+Workflow queue	client.py	Defines the Temporal task queue agentfabric-workflows.	Implemented
+Background workers	worker.py	Registers Temporal workflows and activities and limits concurrent activity execution.	Implemented
+Local infrastructure testing	test_infrastructure.py	Provides infrastructure integration tests.	Partial
+End-to-end container smoke test	Proposed: scripts/smoke_test.sh	Build containers, start services, validate readiness, submit workflow and retrieve its result.	Pending
+Secret management	.env.example, config.py	Externalizes configuration and credentials through environment variables and settings.	Implemented
+Azure deployment	Proposed: infrastructure/terraform/	Provision Azure application hosting, databases, networking and managed identities.	Pending
+Actual infrastructure cost	Proposed: docs/deployment/cost-impact.md	Record actual resource consumption, measured costs and monthly projections.	Pending
+Recommended queue strategy: Use Temporal as the durable workflow execution mechanism and Redis for fast coordination, admission control, budgets and operational counters. Avoid introducing Celery or another task queue without a demonstrated requirement.
+3. Control plane architecture matrix — Sprint 1
+The control plane defines what agents are allowed to do, whereas the execution plane determines how authorized requests are executed.
+#	Architecture concept	Repository file	How it is implemented
+1	Control plane	main.py	FastAPI service exposing platform configuration and administrative APIs.
+2	Tenant registry	tenant_registry/models.py	Stores tenant definitions and tenant-specific operational constraints.
+3	Agent registry	agent_registry/models.py	Registers agents with identifiers, versions and configuration metadata.
+4	Agent lifecycle management	agent_registry/service.py	Manages registered agents and their lifecycle operations.
+5	Tool registry	resource_registry/models.py	Stores tool metadata, protocol, risk classification and resource configuration.
+6	Model registry	resource_registry/models.py	Registers approved model resources and provider-related metadata.
+7	Resource approval	resource_registry/service.py	Supports resource creation, approval and availability management.
+8	Policy registry	policy_registry/models.py	Defines allowed resources and policies associated with agent and tenant configurations.
+9	Policy evaluation	policy_registry/service.py	Evaluates whether the requested agent and resource combination is permitted.
+10	Configuration versioning	config_version.py	Defines persistence for versioned configuration snapshots. Complete restoration coverage needs verification.
+11	Externalized configuration	platform.yaml, config.py	Separates platform configuration from application logic.
+12	Database connection pooling	database.py	Uses SQLAlchemy connection pooling, connection validation and bounded pool timeouts.
+13	Database schema evolution	migrations/versions	Uses Alembic versioned database migrations.
+14	Configuration-driven policies	agent_policies.yaml	Externalizes agent policy definitions rather than embedding every rule in application code.
+Interview explanation:
+I separated platform governance from agent execution. Agent definitions, approved models, tools, tenant constraints and policies are centrally managed in the control plane. This allows the platform to govern agent behavior without requiring application code changes for every policy adjustment.
+
+4. Agent execution and orchestration matrix — Sprint 2
+#	Architecture concept	Repository file	How it is implemented
+15	Execution plane	execution_plane/main.py	Exposes agent execution APIs and registers execution-related routers.
+16	Centralized model gateway	model_gateway/service.py	ModelGatewayService.generate() centralizes model invocation, authorization and response handling.
+17	Multi-model abstraction	model_gateway/providers.py	Resolves provider-specific configuration for supported Azure OpenAI and OpenRouter integrations.
+18	Model request normalization	model_gateway/schemas.py	Pydantic schemas provide a common request and response contract.
+19	Supervisor agent	orchestration/supervisor.py	classify_request() classifies user intent and selects an appropriate specialist.
+20	Specialist agents	orchestration/workflow.py	Maps classified requests to analytics, knowledge or compliance specialists.
+21	Agent delegation	orchestration/gateway_adapter.py	Connects orchestration logic to registered agents and the centralized model gateway.
+22	Structured LLM output	orchestration/schemas.py	Validates routing decisions and agent responses using Pydantic.
+23	Synchronous execution API	orchestration/router.py	Exposes synchronous agent orchestration functionality.
+24	Asynchronous execution API	async_execution/router.py	Accepts workflow submissions and returns a workflow identifier for subsequent status retrieval.
+25	Intent-based routing	orchestration/supervisor.py	Uses model-based classification with structured validation and a clarification fallback.
+26	Hybrid deterministic and probabilistic orchestration	orchestration/workflow.py	Uses the LLM to determine intent, but application code controls which specialist may execute.
+Execution flow
+User request
+FastAPI execution endpoint
+Supervisor agent
+supervisor.py — classify_request()
+Analytics
+
+
+Knowledge
+
+
+Compliance
+
+
+
+workflow.py + gateway_adapter.pyPolicy enforcement
+Identity + registry policy + OPA
+Centralized model gateway
+model_gateway/service.py
+Azure OpenAI
+
+OpenRouter
+
+
+
+Architectural principle: The LLM recommends an action, but deterministic application logic decides whether the action can be executed.
+5. Security and governance matrix — Sprint 3
+This is particularly important for your positioning as a Principal Agentic AI Architect specializing in regulated enterprises and Least Agency.
+#	Architecture concept	Repository file	How it is implemented
+27	Authentication	authentication.py	Validates JWT signatures, issuer, audience, expiration and relevant identity claims.
+28	Authorization	identity.py	Defines principals and validates required authorization scopes.
+29	Identity propagation	identity.py	Uses execution identity and Python ContextVar to propagate request-scoped identity.
+30	Least privilege	identity.py	Delegated execution narrows the scope of permissions.
+31	Least Agency	identity.py, enforcement.py	Restricts agent identity, delegation depth, resource access and execution permissions.
+32	Zero-trust authorization	enforcement.py	Authorizes resource access against identity, registered permissions and OPA decisions.
+33	Policy Decision Point (PDP)	sprint3.rego	OPA evaluates deterministic authorization policies using Rego.
+34	Policy Enforcement Point (PEP)	enforcement.py	require_allow() prevents execution when policy conditions are not satisfied.
+35	Default-deny policy	sprint3.rego	Denies actions unless explicit policy conditions permit them.
+36	Fail-closed security	enforcement.py	Rejects authorization when OPA cannot provide a valid decision.
+37	Confused deputy prevention	identity.py	Restricts delegated identity to the selected agent and originating tenant.
+38	Model access governance	model_gateway/service.py	Checks resource approval, model policy and execution identity before model invocation.
+39	Prompt injection defense	guards.py	Applies input normalization and pattern-based input protection.
+40	PII protection	guards.py	Applies Presidio-based detection and sanitization to supported inputs and outputs.
+41	Human-in-the-loop approval	approvals/service.py	Implements approval lifecycle, argument validation, authorization and expiry checks.
+42	Risk-based approvals	sprint3.rego	High-risk tool requests can require approval rather than immediate execution.
+43	Separation of duties	approvals/service.py	Prevents a requester from approving their own protected action.
+44	Approval tampering prevention	approvals/service.py	Binds approval to the requested arguments using a hash.
+45	Multi-tenant isolation	durable_execution/identity.py, approvals/service.py	Uses tenant-scoped identity, ownership checks and database-level protections for supported records.
+46	Security audit logging	audit.py	Records structured security decisions and execution metadata.
+How governance works
+Agent requests an action
+
+Policy Enforcement Point
+shared/security/enforcement.py
+Policy Decision Point
+OPA + registry policy + identity attributes
+ALLOW
+Execute action
+
+APPROVAL
+Human review
+
+DENY
+Block action
+
+
+
+Important limitations: Pattern-based prompt injection protection is not comprehensive, PII detection can miss sensitive information, runtime audit events do not yet constitute a complete durable audit platform, and the implemented approval workflow should not be confused with a fully integrated production tool gateway.
+
+Supporting documentation:
+- Sprint 3 security architecture
+- Threat model
+6. Resilience and scalability matrix — Sprint 4
+Items AG-38 onward are referenced against the cumulative Sprint 4 branch, not main.
+#	Architecture concept	Repository file	How it is implemented
+47	Durable workflow execution	workflows.py	Uses Temporal to maintain workflow execution history and recover work after interruption.
+48	Durable activities	activities.py	Separates external model operations from deterministic workflow coordination.
+49	Horizontal worker scaling	worker.py	Workers consume operations from a shared Temporal task queue.
+50	DAG validation	plan_validator.py	Uses topological sorting to validate dependencies and reject cycles or invalid plans.
+51	Bounded autonomy	limits.py	Enforces execution limits such as workflow steps and elapsed time.
+52	Retry policy	retry.py	Distinguishes transient failures from failures that should not automatically be retried.
+53	Exponential backoff	workflows.py	Configures bounded Temporal activity retry intervals.
+54	Timeout management	workflows.py	Applies activity execution and scheduling deadlines.
+55	Circuit breaker	circuit.py	Tracks provider failures in Redis and temporarily stops calls after a failure threshold.
+56	Provider fallback	model_gateway/service.py	Evaluates authorized alternative model candidates when supported failure conditions occur.
+57	Idempotency	tool_gateway/idempotency.py	Prevents repeated execution of supported operations using stable operation identifiers.
+58	Execution ledger	ledger/service.py	Persists operation identity, argument hashes and execution states in PostgreSQL.
+59	Distributed concurrency control	admission_control/service.py	Uses atomic Redis Lua operations to enforce concurrent execution limits.
+60	Admission control	admission_control/service.py	Rejects additional requests when configured capacity is exhausted.
+61	Backpressure	admission_control/service.py	Uses rejection and retry guidance to protect the platform from overload.
+62	Tenant resource isolation	admission_control/service.py	Enforces tenant-specific and global concurrency limits.
+63	Token budget	budget/service.py	Reserves and settles token consumption against configured limits.
+64	Financial budget	budget/service.py	Calculates estimated model cost and checks tenant spending limits.
+65	Runaway agent prevention	limits.py, budget/service.py	Restricts execution duration, steps, tokens and estimated expenditure.
+66	Transactional outbox	outbox/service.py	Persists supported business changes and outgoing event records within a database transaction.
+67	Event-driven architecture	outbox/publisher.py	Provides an event publishing adapter for Azure Event Hubs.
+68	Reliable event publishing	outbox/worker.py	Relays pending events using bounded attempts and database-backed coordination.
+69	Event deduplication	outbox/service.py	Uses stable event identifiers and consumer-side deduplication records.
+Key architectural trade-offs you should know
+Implemented mechanism	What you should not claim
+Temporal durable execution	Exactly-once execution of every external side effect
+Redis admission control	Complete physical workload isolation or strict tenant scheduling fairness
+Redis circuit breaker	A comprehensive circuit-breaker state machine with half-open probing
+Token and monetary budgets	Guaranteed reconciliation with actual cloud invoices
+Transactional outbox	Exactly-once event delivery across every distributed system
+DAG validator	A fully autonomous, general-purpose planning engine
+Execution ledger	Automatic rollback of external transactions
+These distinctions demonstrate architectural maturity during interviews.
+7. Infrastructure technology responsibility matrix
+Technology	Responsibility in AgentFabricAI	Why it is needed
+FastAPI	Control plane and execution plane APIs	Lightweight asynchronous service interfaces
+PostgreSQL	Registries, policies, approvals and execution records	Durable transactional persistence
+SQLAlchemy	Database access and ORM	Standardized persistence and connection pooling
+Alembic	Database schema migration	Controlled schema evolution
+Redis	Admission control, budgets and circuit-breaker state	Fast distributed coordination
+Temporal	Durable workflow orchestration	Retries, execution history and recovery
+OPA	Externalized policy decisions	Deterministic security enforcement
+Rego	Policy definition language	Declarative authorization rules
+Pydantic	Request, response and configuration validation	Strong application contracts
+LiteLLM	Model provider abstraction	Consistent model invocation
+Azure OpenAI	LLM inference	Azure-hosted model integration
+OpenRouter	Alternative LLM provider integration	Additional model access
+Azure Event Hubs	Event publishing adapter	Asynchronous event-driven integration
+Docker Compose	Local dependency infrastructure	Reproducible development environment
+8. Architectural capabilities still requiring implementation
+These are important gaps to address before describing AgentFabricAI as a complete enterprise production platform.
+Concept	Suggested implementation location	Status
+Microsoft Agent Framework integration	services/execution_plane/orchestration/maf_adapter.py	Dependency declared; runtime integration pending
+Microsoft Foundry agent integration	services/execution_plane/providers/foundry_adapter.py	Pending
+MCP client	services/execution_plane/tool_gateway/mcp_client.py	Pending
+MCP security gateway	services/execution_plane/tool_gateway/mcp_gateway.py	Pending
+Dynamic MCP tool discovery	services/execution_plane/tool_gateway/discovery.py	Pending
+A2A protocol	services/execution_plane/a2a/	Pending
+pgvector-based RAG	services/execution_plane/retrieval/vector_store.py	Pending
+Semantic search	services/execution_plane/retrieval/search.py	Pending
+Hybrid retrieval and reranking	services/execution_plane/retrieval/ranker.py	Pending
+Short-term agent memory	services/execution_plane/memory/session.py	Pending
+Long-term semantic memory	services/execution_plane/memory/semantic.py	Pending
+Semantic caching	services/execution_plane/cache/semantic_cache.py	Pending
+Context-window optimization	services/execution_plane/context/context_manager.py	Pending
+Golden dataset evaluation	evaluations/datasets/	Pending
+Agent evaluation harness	evaluations/runner.py	Pending
+LLM-as-judge	evaluations/judges.py	Pending
+RAG evaluation metrics	evaluations/retrieval_metrics.py	Pending
+Automated evaluation release gates	.github/workflows/evaluation.yml	Pending
+Distributed OpenTelemetry tracing	shared/observability/tracing.py	Pending
+Prometheus metrics	shared/observability/metrics.py	Pending
+Azure Key Vault integration	shared/security/secrets.py	Pending
+Kubernetes runtime security	infrastructure/kubernetes/security/	Pending
+eBPF/KubeArmor guardrails	infrastructure/kubernetes/kubearmor/	Pending
+Disaster recovery	docs/operations/disaster-recovery.md	Pending
+Production infrastructure as code	infrastructure/terraform/	Pending
+All file locations in this section are recommendations, not references to existing implemented files.
+9. Automated testing reference matrix
+Testing area	Repository reference	Purpose
+Platform functionality	test_platform.py	Core platform behavior
+Infrastructure integration	test_infrastructure.py	Infrastructure dependency integration
+Security acceptance	test_live_acceptance.py	Live security integration scenarios
+Durable identity	test_durable_identity.py	Identity and authorization across durable operations
+Resilience functionality	Sprint 4 tests	Idempotency, fault tolerance, budgets and workflow behavior
+Architecture limitations	sprint4-resilience.md	Documents resilience design and constraints
+10. Top 15 files you should master as a Principal Agentic AI Architect
+Architecture study tracker
+0/15
+
+[ ] model_gateway/service.py
+Model abstraction, governance and invocation
+[ ] orchestration/supervisor.py
+Intent classification and routing
+[ ] orchestration/workflow.py
+Supervisor-specialist orchestration
+[ ] orchestration/gateway_adapter.py
+Agent-to-model gateway integration
+[ ] shared/security/identity.py
+Least Agency and identity delegation
+[ ] shared/security/enforcement.py
+Policy enforcement and zero trust
+[ ] infrastructure/opa/policies/sprint3.rego
+Deterministic authorization
+[ ] approvals/service.py
+Human-in-the-loop governance
+[ ] durable_execution/workflows.py
+Durable execution and recovery
+[ ] orchestration/plan_validator.py
+DAG validation and bounded planning
+[ ] resilience/circuit.py
+Fault tolerance
+[ ] budget/service.py
+FinOps and cost governance
+[ ] admission_control/service.py
+Scalability and concurrency
+[ ] ledger/service.py
+Idempotency and execution consistency
+[ ] outbox/service.py
+Reliable event-driven architecture
+
+For each file, prepare answers to these six questions:
+1. What business or architectural problem does this component solve?
+2. Why did I choose this design?
+3. How does the implementation work internally?
+4. How does it behave when a dependency fails?
+5. How does it scale across multiple users and tenants?
+6. What are its current limitations, and how would I improve it for production?
+11. How to present AgentFabricAI in an architect interview
+You can use the following narrative:
+AgentFabricAI is a governed, multi-tenant agentic AI reference platform that separates the control plane from the execution plane.
+
+The control plane manages versioned agents, registered models, tools, tenant constraints and authorization policies. The execution plane implements supervisor-specialist orchestration through a centralized model gateway.
+
+Security is governed through identity propagation, least-privilege delegation, OPA-based policy decisions and human-in-the-loop approvals.
+
+For resilience, the platform uses Temporal for durable execution, PostgreSQL for transactional state and Redis for distributed coordination, with additional Sprint 4 implementations for admission control, circuit breaking, idempotency, cost budgets and reliable event publishing.
+
+My architectural objective is to enable autonomous AI capabilities within deterministic security, reliability and financial boundaries.
+
+Verification note: This matrix is based on repository source inspection, distinguishing the main branch from the cumulative Sprint 4 feature branch. I have not rerun the test suite, deployed Azure resources, measured actual cloud costs or modified GitHub or Jira during this review. Implementation existence should not be interpreted as verified production readiness.
