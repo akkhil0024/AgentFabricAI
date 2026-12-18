@@ -19,6 +19,7 @@ from services.control_plane.resource_registry.models import Tool
 from services.control_plane.tenant_registry.models import Tenant
 from .models import Approval
 from services.execution_plane.ledger.service import record_intent, record_outcome
+from services.execution_plane.tool_gateway.idempotency import execute_once
 
 TOOL_ID = "approval-preview"
 AGENT = "analytics-agent"
@@ -128,13 +129,16 @@ def decide(principal, workflow_id, approved):
                     raise HTTPException(403, "Approval no longer valid")
                 # Atomic, deterministic, side-effect-free demo checkpoint.
                 # Actual external tools need a transactional outbox/idempotency ledger.
-                row.result = {"preview": "Approved synthetic campaign summary"}
+                row.result = execute_once(db, principal.tenant_id, workflow_id, workflow_id,
+                                          TOOL_ID, row.arguments,
+                                          lambda _: {"preview": "Approved synthetic campaign summary"})
                 row.state = "COMPLETED"
                 row.approved_by = principal.user_id
             except HTTPException:
                 row.state = "FAILED"
         operation = record_intent(db, principal.tenant_id, workflow_id, workflow_id, TOOL_ID, row.arguments)
-        record_outcome(operation, "SUCCEEDED" if row.state == "COMPLETED" else "FAILED", row.result)
+        if operation.status == "INTENT":
+            record_outcome(operation, "FAILED", row.result)
         audit("APPROVAL_RESOLVED", tenant_id=principal.tenant_id,
               user_id=principal.user_id, workflow_id=workflow_id,
               resource_id=TOOL_ID, decision=row.state)
