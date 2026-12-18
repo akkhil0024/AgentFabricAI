@@ -22,3 +22,5 @@ spacy
 
 pytest-asyncio
 fakeredis
+
+azure-eventhub

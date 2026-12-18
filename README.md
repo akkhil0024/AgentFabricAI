@@ -237,3 +237,6 @@ FastAPI → Pydantic → Policy Service → Policy Repository → PostgreSQL
 - Temporal-based durable execution is pending.
 ## Sprint 3 — security and governance reference
 See `docs/security/sprint3.md` for configuration, migrations, smoke tests, story traceability and limits. Runtime APIs now require authenticated, explicitly mapped delegated identity. The raw model generation endpoint is deliberately disabled to prevent caller-controlled system prompts/agent identity; use the governed agent APIs. Existing development-only workflows without owner IDs are no longer accessible. The approval demonstration executes only a synthetic, local preview, not external MCP or A2A tools.
+
+## Sprint 4 resilience review
+See [Sprint 4 implementation and limitations](docs/architecture/sprint4-resilience.md).
