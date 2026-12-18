@@ -3,6 +3,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Depends, Response
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.client import WorkflowExecutionStatus
+from shared.config import get_settings
 from shared.security.authentication import authenticate
 from shared.security.identity import Principal
 from shared.security.guards import validate_input, sanitize
@@ -23,7 +24,7 @@ async def submit_workflow(request: WorkflowRequest, response: Response,
         await client.start_workflow("AgentWorkflow",
             {"grant": grant(principal), "message": message, "workflow_id": workflow_id},
             id=scoped_id(principal.tenant_id, principal.user_id, workflow_id),
-            task_queue=TASK_QUEUE, execution_timeout=timedelta(minutes=5))
+            task_queue=TASK_QUEUE, execution_timeout=timedelta(seconds=get_settings().max_workflow_seconds))
     except RPCError:
         raise HTTPException(503, "Workflow service unavailable") from None
     url = f"/runtime/workflows/{workflow_id}"
