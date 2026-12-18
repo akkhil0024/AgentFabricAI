@@ -30,3 +30,9 @@ MAX_WORKFLOW_TOKENS and MAX_WORKFLOW_SECONDS configure conservative workflow-wid
 
 ## AG-45
 Atomic Redis ZSET leases enforce tenant and global admission caps, using server time. Both agent execution routes acquire before work; durable terminal cleanup and status polling release leases; ambiguous submissions and failures retain a bounded lease. Workflow timeout + 120s grace guards against worker failure; leases alone cannot fence an external provider that runs past its declared timeout. Shared Temporal queue with capped worker activities is a logical bulkhead, not dedicated tenant compute or fairness scheduling. Test on disposable Redis.
+
+## AG-46
+Approval resolution updates the ledger and writes a sanitized event in the same SQL transaction. Grant the restricted runtime role appropriate privileges on execution_outbox and execution_consumed_events. Relay holds a row claim while sending (prototype; short timeout, no long-running external effect). Set EVENT_HUB_CONNECTION_STRING and EVENT_HUB_NAME outside source, then run `python -m services.execution_plane.outbox.worker --tenant YOUR_REGISTERED_TENANT`. Publisher is at-least-once; use consume_once in a consumer's same DB transaction as its effect. Five failed attempts leave the event pending for operator reconciliation. Event Hubs and real consumer integration are not verified.
+## Verification
+`python -m unittest discover -s tests/sprint4 -v`
+Set DATABASE_URL to a disposable DB and SPRINT4_REDIS_URL to a disposable Redis to enable additional tests. SDK/DB integration, migrations against a real database, worker termination, full regression tests, and published-event consumer dedup need live acceptance before merging. No secrets committed. Temporal and Redis must be on trusted restricted networks.

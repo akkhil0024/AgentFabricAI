@@ -20,6 +20,7 @@ from services.control_plane.tenant_registry.models import Tenant
 from .models import Approval
 from services.execution_plane.ledger.service import record_intent, record_outcome
 from services.execution_plane.tool_gateway.idempotency import execute_once
+from services.execution_plane.outbox.service import enqueue
 
 TOOL_ID = "approval-preview"
 AGENT = "analytics-agent"
@@ -139,6 +140,8 @@ def decide(principal, workflow_id, approved):
         operation = record_intent(db, principal.tenant_id, workflow_id, workflow_id, TOOL_ID, row.arguments)
         if operation.status == "INTENT":
             record_outcome(operation, "FAILED", row.result)
+        enqueue(db, principal.tenant_id, workflow_id, "approval.resolved",
+                {"workflow_id":workflow_id,"status":row.state})
         audit("APPROVAL_RESOLVED", tenant_id=principal.tenant_id,
               user_id=principal.user_id, workflow_id=workflow_id,
               resource_id=TOOL_ID, decision=row.state)
