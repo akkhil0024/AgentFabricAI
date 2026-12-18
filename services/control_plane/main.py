@@ -27,7 +27,10 @@ from services.control_plane.policy_registry.router import (
 
 from uuid import uuid4
 
-from fastapi import Request
+from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+from shared.security.authentication import authenticate_token
 
 from shared.request_context import (
     correlation_id_context,
@@ -44,7 +47,7 @@ async def lifespan(app: FastAPI):
     # Temporary bootstrap for AF-003.
     # Replace with Alembic migrations in AF-004.
 
-    Base.metadata.create_all(bind=engine)
+    # Schema changes are migration-only. Do not bypass RLS migrations.
 
     try:
         yield
@@ -81,9 +84,19 @@ async def request_context_middleware(
         )
     )
 
-    actor_token = actor_id_context.set(
-        "local-dev-admin"
-    )
+    actor = "anonymous"
+    if request.url.path not in {"/health", "/docs", "/openapi.json", "/redoc"}:
+        try:
+            scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+            if scheme.lower() != "bearer" or not token:
+                raise HTTPException(401, "Bearer token required")
+            principal = await run_in_threadpool(authenticate_token, token)
+            principal.require("AgentFabric.Admin")
+            actor = principal.user_id
+        except HTTPException as exc:
+            correlation_id_context.reset(correlation_token)
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    actor_token = actor_id_context.set(actor)
 
     try:
 
