@@ -59,6 +59,11 @@ class TenantDefaults(BaseModel):
 
 class Settings(BaseSettings):
 
+    entra_tenant_id: str | None = None
+    entra_client_id: str | None = None
+    entra_allowed_client_id: str | None = None
+    security_memberships_file: str = "configs/security-memberships.local.yaml"
+
     app_name: str = "AgentFabric AI"
     app_version: str = "0.1.0"
     environment: str = "development"

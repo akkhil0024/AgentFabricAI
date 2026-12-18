@@ -18,3 +18,5 @@ __pycache__/
 *.tfstate.*
 *.tfvars
 crash.log
+
+configs/security-memberships.local.yaml

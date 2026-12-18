@@ -1,0 +1,6 @@
+# Copy to an untracked file and replace the empty map with explicit grants.
+# Key is the Entra user's oid; values use the application tenant ID.
+# Example fields per oid: tenant_id, scopes, agents.
+# scopes may contain AgentFabric.Execute, AgentFabric.Approve, AgentFabric.Admin.
+# Agent IDs must match registry entries. Never derive grants from LLM output.
+memberships: {}
