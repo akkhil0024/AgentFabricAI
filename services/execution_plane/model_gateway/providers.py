@@ -67,6 +67,7 @@ def resolve_provider(
         return {
             "model": f"openrouter/{model.model_name}",
             "api_base": "https://openrouter.ai/api/v1",
+            "extra_body": {"provider": {"data_collection": "deny", "zdr": True, "require_parameters": True}},
             "api_key": key.get_secret_value()
         }
 
